@@ -160,7 +160,13 @@
 
   async function ensureMicStream() {
     if (state.micStream && state.micStream.active) return state.micStream;
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const stream = await navigator.mediaDevices.getUserMedia({
+      audio: {
+        echoCancellation: true,
+        noiseSuppression: true,
+        autoGainControl: true,
+      },
+    });
     state.micStream = stream;
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (AudioCtx) {
@@ -198,15 +204,21 @@
     const { targetText, onLiveUpdate, meterBarId } = opts || {};
     let active = false;
     let startTs = 0;
-    let finalSegments = [];
+    let committedSegments = [];
+    let currentRunFinals = {};
     let latestInterim = "";
     let confValues = [];
     let totalFrames = 0;
     let voicedFrames = 0;
     let rec = null;
 
+    function allFinals() {
+      const keys = Object.keys(currentRunFinals).map(Number).sort((a, b) => a - b);
+      return committedSegments.concat(keys.map((k) => currentRunFinals[k]));
+    }
+
     function buildBestTranscript() {
-      const parts = finalSegments.map((alts) => {
+      const parts = allFinals().map((alts) => {
         if (!targetText || alts.length <= 1) return alts[0].transcript;
         let best = alts[0].transcript;
         let bestHits = -1;
@@ -235,19 +247,21 @@
 
       r.onresult = (ev) => {
         let interim = "";
-        for (let i = ev.resultIndex; i < ev.results.length; i++) {
+        for (let i = 0; i < ev.results.length; i++) {
           const res = ev.results[i];
           if (res.isFinal) {
-            const alts = [];
-            for (let a = 0; a < res.length; a++) {
-              alts.push({
-                transcript: res[a].transcript || "",
-                confidence: typeof res[a].confidence === "number" ? res[a].confidence : 0.88,
-              });
-            }
-            if (alts.length > 0) {
-              finalSegments.push(alts);
-              if (alts[0].confidence > 0) confValues.push(alts[0].confidence);
+            if (!currentRunFinals[i]) {
+              const alts = [];
+              for (let a = 0; a < res.length; a++) {
+                alts.push({
+                  transcript: res[a].transcript || "",
+                  confidence: typeof res[a].confidence === "number" ? res[a].confidence : 0.88,
+                });
+              }
+              if (alts.length > 0) {
+                currentRunFinals[i] = alts;
+                if (alts[0].confidence > 0) confValues.push(alts[0].confidence);
+              }
             }
           } else {
             interim += (res[0] ? res[0].transcript : "") + " ";
@@ -265,6 +279,9 @@
       };
 
       r.onend = () => {
+        const keys = Object.keys(currentRunFinals).map(Number).sort((a, b) => a - b);
+        keys.forEach((k) => committedSegments.push(currentRunFinals[k]));
+        currentRunFinals = {};
         if (active) {
           try { r.start(); } catch (_) {}
         }
@@ -277,7 +294,8 @@
         await ensureMicStream();
         active = true;
         startTs = Date.now();
-        finalSegments = [];
+        committedSegments = [];
+        currentRunFinals = {};
         latestInterim = "";
         confValues = [];
         totalFrames = 0;
@@ -633,7 +651,15 @@
       $("btn-lr-play").textContent = "🔊 Playing...";
       const a = new Audio(item.audio);
       state.activeAudio = a;
-      a.onended = () => startLrRecording();
+      a.onended = () => {
+        $("btn-lr-play").textContent = "✔ Played";
+        $("lr-status").innerHTML = `<span class="pill">Get ready to repeat...</span>`;
+        setTimeout(() => {
+          if (state.sectionIdx === 1 && state.phase === "item" && state.itemIdx === list.indexOf(item)) {
+            startLrRecording();
+          }
+        }, 900);
+      };
       a.onerror = () => {
         showToast("Audio failed to load. Please retry.");
         played = false;
