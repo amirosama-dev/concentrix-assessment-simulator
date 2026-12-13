@@ -23,6 +23,7 @@
     return "v1_" + h.toString(16).padStart(8, "0");
   }
   function isVipUnlocked() {
+    if (window.location.search.indexOf("preview=free") !== -1) return false;
     return safeGet(VIP_STORAGE_KEY, false) === true;
   }
   function tryUnlockVipCode(raw) {
