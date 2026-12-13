@@ -168,11 +168,19 @@
     const bar = $("vip-bar");
     const badge = $("vip-status-badge");
     const row = $("vip-input-row");
+    const pb = $("fl-pill-b");
+    const pc = $("fl-pill-c");
     if (bar && badge && row) {
       bar.classList.toggle("unlocked", vip);
       badge.classList.toggle("unlocked", vip);
       badge.textContent = vip ? "✓ VIP Unlocked — Forms A, B & C" : "Free Access: Form A";
       row.style.display = vip ? "none" : "flex";
+    }
+    if (pb && pc) {
+      pb.className = "fl-pill " + (vip ? "open" : "locked");
+      pc.className = "fl-pill " + (vip ? "open" : "locked");
+      pb.textContent = vip ? "✓ Form B (VIP)" : "🔒 Form B";
+      pc.textContent = vip ? "✓ Form C (VIP)" : "🔒 Form C";
     }
     updateCompletedNote();
   }
@@ -1268,11 +1276,11 @@
       box.innerHTML = `
         <div class="eyebrow">NEXT STEP • 2 MORE EXAM VERSIONS REMAINING</div>
         <h3>One Form Is Never Enough — You Don't Know Which Version You'll Get on Exam Day</h3>
-        <p>Real assessments rotate multiple versions with completely different dialogues, passages, and traps. Unlock <b>Form B</b> and <b>Form C</b> with your community VIP code so you walk into your real exam ready for any variation.</p>
-        <button type="button" class="btn btn-primary btn-lg" id="btn-upsell-unlock">🔓 Enter VIP Code to Unlock Form B &amp; Form C →</button>
+        <p>Real assessments rotate multiple versions with completely different dialogues, passages, and traps. Unlock <b>Form B</b> and <b>Form C</b> (50% OFF — 99 EGP or Group VIP Code) so you walk into your real exam ready for any variation.</p>
+        <button type="button" class="btn btn-primary btn-lg" id="btn-upsell-unlock">🔓 Unlock Form B &amp; Form C (99 EGP / VIP Code) →</button>
       `;
-      $("btn-upsell-unlock").addEventListener("click", openVipModal);
-      if (nextBtn) nextBtn.textContent = "🔒 Unlock Form B & Form C (VIP Code)";
+      $("btn-upsell-unlock").addEventListener("click", () => openVipModal("buy"));
+      if (nextBtn) nextBtn.textContent = "🔒 Unlock Form B & Form C (99 EGP / Code)";
     } else if (remainingCount > 0) {
       box.className = "vip-upsell-card vip-ready";
       box.innerHTML = `
@@ -1294,15 +1302,25 @@
     }
   }
 
-  function openVipModal() {
+  let selectedReceiptFile = null;
+
+  function setVipModalTab(tab) {
+    const isBuy = tab !== "code";
+    $("tab-vip-buy").classList.toggle("active", isBuy);
+    $("tab-vip-code").classList.toggle("active", !isBuy);
+    $("panel-vip-buy").style.display = isBuy ? "block" : "none";
+    $("panel-vip-code").style.display = isBuy ? "none" : "block";
+    if (!isBuy && $("vip-modal-input")) $("vip-modal-input").focus();
+  }
+
+  function openVipModal(defaultTab) {
     const bg = $("vip-modal-bg");
-    const inp = $("vip-modal-input");
-    const err = $("vip-modal-error");
     if (!bg) return;
-    if (err) err.style.display = "none";
-    if (inp) inp.value = "";
+    if ($("vip-modal-error")) $("vip-modal-error").style.display = "none";
+    if ($("vip-buy-error")) $("vip-buy-error").style.display = "none";
+    if ($("vip-modal-input")) $("vip-modal-input").value = "";
+    setVipModalTab(defaultTab || "buy");
     bg.classList.add("open");
-    if (inp) inp.focus();
   }
   function closeVipModal() {
     const bg = $("vip-modal-bg");
@@ -1361,23 +1379,103 @@
 
   $("btn-try-next-form").addEventListener("click", () => {
     if (!isVipUnlocked()) {
-      openVipModal();
+      openVipModal("buy");
       return;
     }
     launchNextForm();
   });
 
+  $("btn-open-buy-vip").addEventListener("click", () => openVipModal("buy"));
+  $("fl-pill-b").addEventListener("click", () => { if (!isVipUnlocked()) openVipModal("buy"); });
+  $("fl-pill-c").addEventListener("click", () => { if (!isVipUnlocked()) openVipModal("buy"); });
+  $("tab-vip-buy").addEventListener("click", () => setVipModalTab("buy"));
+  $("tab-vip-code").addEventListener("click", () => setVipModalTab("code"));
+  $("btn-vip-modal-x").addEventListener("click", closeVipModal);
   $("btn-vip-modal-close").addEventListener("click", closeVipModal);
   $("vip-modal-bg").addEventListener("click", (e) => { if (e.target === $("vip-modal-bg")) closeVipModal(); });
+
+  $("btn-copy-transfer").addEventListener("click", () => {
+    const num = "01158169323";
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(num).then(() => showToast("Transfer number 01158169323 copied!")).catch(() => showToast("Transfer number: 01158169323"));
+    } else {
+      showToast("Transfer number: 01158169323");
+    }
+  });
+
+  $("vip-receipt-file").addEventListener("change", (e) => {
+    const file = e.target.files && e.target.files[0];
+    const err = $("vip-buy-error");
+    if (err) err.style.display = "none";
+    if (!file) return;
+    selectedReceiptFile = file;
+    $("vip-file-label").textContent = `✅ Selected: ${file.name}`;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const prev = $("vip-receipt-preview");
+      if (prev) { prev.src = reader.result; prev.style.display = "block"; }
+    };
+    reader.readAsDataURL(file);
+  });
+
+  $("btn-submit-receipt").addEventListener("click", async () => {
+    const err = $("vip-buy-error");
+    if (!selectedReceiptFile) {
+      if (err) {
+        err.textContent = "Please upload your payment transfer screenshot first.";
+        err.style.display = "block";
+      }
+      return;
+    }
+    const candName = state.candidate.name || ($("cand-name") && $("cand-name").value.trim()) || "VIP Buyer";
+    const candEmail = state.candidate.email || ($("cand-email") && $("cand-email").value.trim()) || "pending@vip";
+    const candPhone = state.candidate.phone || ($("cand-phone") && $("cand-phone").value.trim()) || "Not entered";
+    const waMsg = encodeURIComponent(
+      `Hello Amir, I just transferred 99 EGP (50% OFF) to unlock VIP Forms B & C.\nName: ${candName}\nEmail: ${candEmail}\nPhone: ${candPhone}\nSimulator: Concentrix\n(Attaching payment screenshot now)`
+    );
+    $("btn-wa-fasttrack").href = `https://wa.me/201158169323?text=${waMsg}`;
+    $("vip-upload-step").style.display = "none";
+    $("vip-review-box").style.display = "block";
+    showToast("Screenshot submitted! We will review it within minutes.");
+
+    try {
+      await fetch(APPS_SCRIPT_URL, {
+        method: "POST",
+        mode: "no-cors",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({
+          name: candName,
+          email: candEmail,
+          phone: candPhone,
+          goal: "VIP PAYMENT PENDING — 99 EGP (Concentrix)",
+          cefr: "VIP",
+          cefrTitle: "Pending Receipt Review",
+          totalScore: 99,
+          grammarScore: "99 EGP (Was 200)",
+          listeningScore: "InstaPay / Cash 01158169323",
+          vocabScore: selectedReceiptFile.name,
+          writingScore: "Awaiting Activation",
+          weakestSkill: "Send VIP Code",
+          focusWarnings: 0,
+          pasteAttempts: 0,
+          writingIssues: [],
+          roadmap: "VIP screenshot submitted on Concentrix Simulator",
+          w1Text: "",
+          w2Text: "",
+        }),
+      });
+    } catch (_) {}
+  });
+
   $("btn-vip-modal-submit").addEventListener("click", () => {
     const inp = $("vip-modal-input");
     const err = $("vip-modal-error");
     if (tryUnlockVipCode(inp ? inp.value : "")) {
       closeVipModal();
-      showToast("VIP Unlocked! Starting next assessment form...");
-      launchNextForm();
+      showToast("VIP Unlocked! Forms A, B & C are now open.");
+      if (state.finalReport) launchNextForm();
     } else if (err) {
-      err.textContent = "Invalid VIP Access Code. Please check the code posted in Amir's Telegram Group.";
+      err.textContent = "Invalid VIP Access Code. Please check your code or contact 01158169323.";
       err.style.display = "block";
     }
   });

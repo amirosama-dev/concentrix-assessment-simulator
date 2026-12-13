@@ -69,12 +69,18 @@
 
           <div class="vip-bar" id="vip-bar">
             <div class="vip-bar-head">
-              <span class="vip-label">🔐 VIP Access Code <small class="muted">(Optional — Unlocks Form B &amp; Form C)</small></span>
+              <span class="vip-label">🔐 Assessment Forms Access</span>
               <span class="vip-status" id="vip-status-badge">Free Access: Form A</span>
             </div>
+            <div class="form-lock-pills" id="form-lock-pills">
+              <span class="fl-pill open">✓ Form A (Free)</span>
+              <span class="fl-pill locked" id="fl-pill-b">🔒 Form B</span>
+              <span class="fl-pill locked" id="fl-pill-c">🔒 Form C</span>
+            </div>
             <div class="vip-input-row" id="vip-input-row">
-              <input id="vip-code-input" type="text" placeholder="Enter VIP code (e.g. from Amir's Telegram Group)" autocomplete="off" />
-              <button type="button" class="btn btn-secondary" id="btn-unlock-vip">Unlock VIP</button>
+              <input id="vip-code-input" type="text" placeholder="Have a VIP Code? Enter it here" autocomplete="off" />
+              <button type="button" class="btn btn-secondary" id="btn-unlock-vip">Unlock Code</button>
+              <button type="button" class="btn btn-gold-cta" id="btn-open-buy-vip">🔓 Unlock B &amp; C (99 EGP)</button>
             </div>
           </div>
 
@@ -227,16 +233,83 @@
 
   <div id="vip-modal-bg" class="vip-modal-bg">
     <div class="vip-modal">
-      <div class="eyebrow">VIP ACCESS • FORMS B &amp; C</div>
-      <h3 style="margin:6px 0;">Unlock All 3 Assessment Forms</h3>
-      <p class="muted" style="margin-bottom:14px;">
-        Form A is free for everyone. Enter your VIP Access Code from the <b>Amir Interview Podcast</b> community to unlock Form B and Form C immediately.
+      <div class="vip-modal-top">
+        <div class="eyebrow">VIP FULL ACCESS • FORMS A, B &amp; C</div>
+        <button type="button" class="vip-x-btn" id="btn-vip-modal-x" aria-label="Close">✕</button>
+      </div>
+      <h3 style="margin:6px 0 4px;">Unlock Form B &amp; Form C Across Both Simulators</h3>
+      <p class="muted" style="margin-bottom:12px; font-size:0.86rem;">
+        One VIP Access Code unlocks all 3 versions on both the Concentrix-Style and TP-Style simulators.
       </p>
-      <input id="vip-modal-input" type="text" class="vip-modal-input" placeholder="Enter VIP Access Code" autocomplete="off" />
-      <div id="vip-modal-error" class="vip-modal-err" style="display:none;"></div>
-      <div class="btn-row space-between" style="margin-top:14px;">
-        <button type="button" class="btn btn-ghost" id="btn-vip-modal-close">Cancel</button>
-        <button type="button" class="btn btn-primary" id="btn-vip-modal-submit">Unlock &amp; Start Next Form →</button>
+
+      <div class="vip-tabs">
+        <button type="button" class="vip-tab active" id="tab-vip-buy">💳 Get VIP Access (50% OFF)</button>
+        <button type="button" class="vip-tab" id="tab-vip-code">🔑 I Have a Code</button>
+      </div>
+
+      <!-- TAB 1: PRICING + INSTAPAY / CASH + SCREENSHOT UPLOAD -->
+      <div id="panel-vip-buy">
+        <div class="price-box">
+          <div class="price-badge">LIMITED LAUNCH OFFER • 50% OFF</div>
+          <div class="price-row">
+            <span class="price-old">200 EGP</span>
+            <span class="price-new">99 EGP</span>
+            <span class="price-note">One-Time • Lifetime Access</span>
+          </div>
+        </div>
+
+        <div class="transfer-box">
+          <div class="transfer-step"><b>Step 1:</b> Transfer <b>99 EGP</b> via <b>InstaPay</b> or <b>Mobile Cash Wallet</b>:</div>
+          <div class="transfer-num-row">
+            <span class="transfer-num" id="vip-transfer-number">01158169323</span>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-copy-transfer">📋 Copy Number</button>
+          </div>
+        </div>
+
+        <div id="vip-upload-step" class="transfer-box" style="margin-top:10px;">
+          <div class="transfer-step"><b>Step 2:</b> Upload your transfer screenshot for fast verification:</div>
+          <label class="upload-drop" for="vip-receipt-file">
+            <input type="file" id="vip-receipt-file" accept="image/*" style="display:none;" />
+            <span id="vip-file-label">📸 Tap to select payment screenshot</span>
+          </label>
+          <img id="vip-receipt-preview" class="receipt-preview" style="display:none;" alt="Transfer receipt preview" />
+          <div id="vip-buy-error" class="vip-modal-err" style="display:none;"></div>
+          <button type="button" class="btn btn-primary" id="btn-submit-receipt" style="width:100%; margin-top:10px;">
+            📤 Submit Payment Screenshot →
+          </button>
+        </div>
+
+        <div id="vip-review-box" class="review-confirm-box" style="display:none;">
+          <div style="font-size:1.02rem; font-weight:800; color:#6ee7b7; margin-bottom:4px;">✅ Payment Screenshot Submitted!</div>
+          <p style="margin:0 0 10px; font-size:0.88rem; color:#e2e8f0; line-height:1.55;">
+            We will review your transfer and send your VIP Access Code within minutes.
+          </p>
+          <a id="btn-wa-fasttrack" class="btn btn-success" href="https://wa.me/201158169323" target="_blank" rel="noopener" style="width:100%; text-decoration:none;">
+            💬 Send Screenshot on WhatsApp (Instant Review)
+          </a>
+        </div>
+
+        <div class="support-strip">
+          For any issues, questions, or fast activation — WhatsApp / Support:
+          <a href="https://wa.me/201158169323" target="_blank" rel="noopener"><b>01158169323</b></a>
+        </div>
+      </div>
+
+      <!-- TAB 2: ENTER VIP ACCESS CODE -->
+      <div id="panel-vip-code" style="display:none;">
+        <p class="muted" style="margin-bottom:10px; font-size:0.88rem;">
+          Already received your code from Amir's Telegram Group or WhatsApp? Enter it below to unlock Form B and Form C immediately.
+        </p>
+        <input id="vip-modal-input" type="text" class="vip-modal-input" placeholder="Enter VIP Access Code" autocomplete="off" />
+        <div id="vip-modal-error" class="vip-modal-err" style="display:none;"></div>
+        <div class="btn-row space-between" style="margin-top:14px;">
+          <button type="button" class="btn btn-ghost" id="btn-vip-modal-close">Cancel</button>
+          <button type="button" class="btn btn-primary" id="btn-vip-modal-submit">Unlock Forms B &amp; C →</button>
+        </div>
+        <div class="support-strip">
+          Need help with your code? Contact WhatsApp / Support:
+          <a href="https://wa.me/201158169323" target="_blank" rel="noopener"><b>01158169323</b></a>
+        </div>
       </div>
     </div>
   </div>

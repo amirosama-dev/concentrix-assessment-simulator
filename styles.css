@@ -434,3 +434,149 @@ h4 { margin: 0 0 6px; font-size: 1rem; color: #fff; }
   margin: 0 0 14px;
   line-height: 1.6;
 }
+
+/* ---------- LOCKED FORM PILLS & PAYMENT MODAL ---------- */
+.form-lock-pills {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.fl-pill {
+  font-size: 0.78rem;
+  font-weight: 800;
+  padding: 5px 11px;
+  border-radius: 999px;
+}
+.fl-pill.open {
+  background: rgba(16, 185, 129, 0.16);
+  color: #6ee7b7;
+  border: 1px solid rgba(16, 185, 129, 0.42);
+}
+.fl-pill.locked {
+  background: rgba(244, 63, 94, 0.12);
+  color: #fda4af;
+  border: 1px solid rgba(244, 63, 94, 0.32);
+  cursor: pointer;
+}
+.btn-gold-cta {
+  background: linear-gradient(135deg, #f5c451, #d97706);
+  color: #09090b;
+  font-weight: 800;
+  border: none;
+  white-space: nowrap;
+}
+.btn-gold-cta:hover { filter: brightness(1.08); }
+.vip-modal { max-height: 92vh; overflow-y: auto; max-width: 480px; }
+.vip-modal-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.vip-x-btn {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  color: #e2e8f0;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: 800;
+}
+.vip-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 14px;
+  padding: 5px;
+  border-radius: 11px;
+  background: rgba(2, 6, 23, 0.75);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+}
+.vip-tab {
+  padding: 9px 8px;
+  border-radius: 8px;
+  border: none;
+  background: transparent;
+  color: #94a3b8;
+  font-size: 0.8rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.vip-tab.active { background: #6366f1; color: #fff; }
+.price-box {
+  background: linear-gradient(135deg, rgba(245, 196, 81, 0.14), rgba(15, 23, 42, 0.9));
+  border: 1px solid rgba(245, 196, 81, 0.45);
+  border-radius: 13px;
+  padding: 13px 15px;
+  margin-bottom: 12px;
+}
+.price-badge {
+  display: inline-block;
+  font-size: 0.7rem;
+  font-weight: 900;
+  letter-spacing: 0.6px;
+  color: #09090b;
+  background: #f5c451;
+  padding: 3px 9px;
+  border-radius: 999px;
+  margin-bottom: 6px;
+}
+.price-row { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.price-old { font-size: 1rem; color: #94a3b8; text-decoration: line-through; font-weight: 700; }
+.price-new { font-size: 1.55rem; font-weight: 900; color: #fff; }
+.price-note { font-size: 0.78rem; color: #6ee7b7; font-weight: 700; }
+.transfer-box {
+  background: rgba(2, 6, 23, 0.65);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-radius: 12px;
+  padding: 12px 14px;
+}
+.transfer-step { font-size: 0.86rem; color: #e2e8f0; margin-bottom: 8px; }
+.transfer-num-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px dashed rgba(245, 196, 81, 0.5);
+  padding: 9px 12px;
+  border-radius: 10px;
+}
+.transfer-num { font-size: 1.12rem; font-weight: 900; letter-spacing: 1px; color: #fde68a; font-family: ui-monospace, Consolas, monospace; }
+.upload-drop {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 13px;
+  border-radius: 10px;
+  border: 1.5px dashed rgba(99, 102, 241, 0.55);
+  background: rgba(99, 102, 241, 0.08);
+  color: #e0e7ff;
+  font-size: 0.86rem;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: center;
+}
+.receipt-preview {
+  width: 100%;
+  max-height: 150px;
+  object-fit: contain;
+  border-radius: 9px;
+  margin-top: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  background: #020617;
+}
+.review-confirm-box {
+  margin-top: 10px;
+  padding: 14px;
+  border-radius: 12px;
+  background: rgba(16, 185, 129, 0.12);
+  border: 1px solid rgba(16, 185, 129, 0.45);
+}
+.support-strip {
+  margin-top: 13px;
+  padding-top: 11px;
+  border-top: 1px solid rgba(148, 163, 184, 0.18);
+  font-size: 0.8rem;
+  color: #94a3b8;
+  text-align: center;
+}
+.support-strip a { color: #fde68a; text-decoration: none; }
+.btn-sm { padding: 7px 11px; font-size: 0.78rem; }
