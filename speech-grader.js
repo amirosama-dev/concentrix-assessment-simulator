@@ -319,8 +319,9 @@
     const words = tokenize(transcript);
     const wordCount = words.length;
     const lowerText = " " + words.join(" ") + " ";
+    const isOpenTask = task.mode === "open";
 
-    if (wordCount < 6) {
+    if (wordCount < 10) {
       return {
         score: 0,
         wordCount,
@@ -328,91 +329,110 @@
         durationSec: Math.round(durationSec || 0),
         breakdown: { flow: 0, clarity: 0, interaction: 0, vocabulary: 0, grammar: 0 },
         strengths: [],
-        issues: ["Response was too short or no clear speech was captured (aim for 60–90 seconds)."],
+        issues: ["Response was too short or unclear (target 100-130 words / ~60 seconds)."],
         keywordsHit: [],
         transcript: transcript || "",
       };
     }
 
-    const effDuration = Math.max(10, durationSec || 30);
+    const effDuration = Math.max(12, durationSec || 35);
     const wpm = Math.round((wordCount / effDuration) * 60);
 
-    // 1. Speech Flow & Completeness (25%)
-    let lengthScore = Math.min(1, wordCount / 95); // 95+ words (~55-70s natural speech) = full length marks
+    // 1. Speech Flow & Sustained Output (25%) — realistic B2 requires ~115 words (~60s continuous speech)
+    const lengthScore = Math.min(1, wordCount / 115);
     let paceScore = 1.0;
-    if (wpm < 65) paceScore = 0.65;
-    else if (wpm < 85) paceScore = 0.85;
+    if (wpm < 75) paceScore = 0.60;
+    else if (wpm < 95) paceScore = 0.80;
     else if (wpm > 185) paceScore = 0.85;
     const voiceBonus = (typeof voicedRatio === "number" && voicedRatio > 0)
-      ? Math.min(1, voicedRatio / 0.45)
-      : 0.9;
-    const flow = Math.round((lengthScore * 0.55 + paceScore * 0.30 + voiceBonus * 0.15) * 100);
+      ? Math.min(1, voicedRatio / 0.55)
+      : 0.85;
+    const flow = Math.round((lengthScore * 0.58 + paceScore * 0.27 + voiceBonus * 0.15) * 100);
 
-    // 2. Pronunciation & Clarity (20%)
-    const conf = typeof avgConfidence === "number" && avgConfidence > 0 ? avgConfidence : 0.85;
-    const clarity = Math.round(Math.min(1, conf / 0.86) * 100);
+    // 2. Pronunciation & Clarity (18%) — tighter baseline (0.91+ avg ASR confidence = 100%)
+    const conf = typeof avgConfidence === "number" && avgConfidence > 0 ? avgConfidence : 0.82;
+    const clarity = Math.round(Math.min(1, Math.max(0.35, conf / 0.91)) * 100);
 
-    // 3. Call Center Interaction & Task Coverage (25%)
+    // 3. Task Fulfillment & Organization (22%) — different logic for Open Opinion/Story vs Customer Escalation!
     const keywords = task.keywords || [];
     const keywordsHit = keywords.filter((kw) => lowerText.includes(" " + kw.toLowerCase() + " ") || lowerText.includes(kw.toLowerCase()));
-    const hasEmpathy = /(sorry|apologize|understand|frustrat|inconvenience|concern|glad|happy)/.test(lowerText);
-    const hasAction = /(check|verify|hold|arrange|refund|replace|rebook|reserve|send|confirm|offer|process|assist|help)/.test(lowerText);
-    const hasClosing = /(anything else|great day|good day|thank you for calling|pleasure|further assistance)/.test(lowerText);
+    const connectorMatches = lowerText.match(/\b(however|although|even though|on the other hand|whereas|for example|for instance|because|therefore|first|second|after that|finally|in addition|moreover|personally|overall|despite|unless|while|instead)\b/g) || [];
+    const uniqueConnectors = new Set(connectorMatches).size;
 
-    const kwRatio = keywords.length > 0 ? Math.min(1, keywordsHit.length / Math.min(6, keywords.length)) : 0.7;
-    const stepsScore = ((hasEmpathy ? 1 : 0) + (hasAction ? 1 : 0) + (hasClosing ? 1 : 0)) / 3;
-    const interaction = Math.round((kwRatio * 0.55 + stepsScore * 0.45) * 100);
+    let interaction = 0;
+    const strengths = [];
+    const issues = [];
 
-    // 4. Vocabulary Range (15%)
+    if (isOpenTask) {
+      // Open Opinion/Story: NO Call Center template bonus — requires real reasoning, examples, & B2 structure!
+      const kwScore = keywords.length ? Math.min(1, keywordsHit.length / 5) : 0.7;
+      const orgScore = Math.min(1, uniqueConnectors / 4); // 4+ distinct B2 discourse markers = 100%
+      const hasExampleOrReason = /(because|for example|for instance|when i|one time|last year|last month|in my experience|reason)/.test(lowerText) ? 1 : 0.45;
+      interaction = Math.round((kwScore * 0.35 + orgScore * 0.40 + hasExampleOrReason * 0.25) * 100);
+      if (uniqueConnectors < 3) issues.push("Use more B2 connectors (however, although, for example, on the other hand, finally).");
+      if (hasExampleOrReason < 1) issues.push("Support your answer with a clear reason or concrete example.");
+    } else {
+      // Customer Escalation: demands genuine specifics beyond basic memorized template!
+      const hasEmpathy = /(sorry|apologize|understand|frustrat|inconvenience|concern)/.test(lowerText);
+      const hasAction = /(check|verify|arrange|refund|replace|rebook|reserve|prescription|attendant|voucher|warranty|credit)/.test(lowerText);
+      const hasClosing = /(anything else|great day|good day|thank you for calling|pleasure|further assistance)/.test(lowerText);
+      const kwScore = keywords.length ? Math.min(1, keywordsHit.length / 6) : 0.65;
+      const stepsScore = ((hasEmpathy ? 1 : 0) + (hasAction ? 1 : 0) + (hasClosing ? 1 : 0)) / 3;
+      const orgScore = Math.min(1, uniqueConnectors / 3);
+      interaction = Math.round((kwScore * 0.45 + stepsScore * 0.30 + orgScore * 0.25) * 100);
+      if (!hasEmpathy) issues.push("Acknowledge the customer's concern or apologize sincerely.");
+      if (!hasAction) issues.push("Provide specific resolution details tailored to this scenario.");
+      if (!hasClosing) issues.push("Close the call politely.");
+    }
+
+    // 4. Vocabulary Range & Lexical Diversity (17%) — penalizes repeating the same words!
     const contentWords = words.filter((w) => w.length >= 4 && !STOP_WORDS.has(w));
     const uniqueContent = new Set(contentWords);
-    const vocabBreadth = Math.min(1, uniqueContent.size / 34); // 34+ unique meaningful words = full B2 range
-    const connectors = (lowerText.match(/\b(however|because|first|after|finally|actually|honestly|unfortunately|therefore|also|while|within)\b/g) || []).length;
-    const connScore = Math.min(1, connectors / 3);
-    const vocabulary = Math.round((vocabBreadth * 0.75 + connScore * 0.25) * 100);
+    const vocabBreadth = Math.min(1, uniqueContent.size / 42); // 42+ unique meaningful words = full B2 range
+    const diversityRatio = contentWords.length > 0 ? uniqueContent.size / contentWords.length : 0;
+    const diversityScore = Math.min(1, diversityRatio / 0.68); // Penalizes repeating the same 8 words over and over
+    const vocabulary = Math.round((vocabBreadth * 0.65 + diversityScore * 0.35) * 100);
+    if (diversityRatio < 0.55 && contentWords.length >= 20) {
+      issues.push("Avoid repeating the same vocabulary; vary your word choices.");
+    }
 
-    // 5. Grammar Control (15%) — Deduct ONLY for verified real spoken grammar traps
+    // 5. Grammar Control (18%) — expanded B1 error detection + realistic ceiling
     const traps = [
       { rx: /\bi using\b/, msg: "Avoid 'I using' — say 'I use' or 'I am using'." },
-      { rx: /\b(is|was|are)\s+(help|helps|helped|has|have|make|makes|work|works|want|wants|won)\b/, msg: "Avoid 'is/was + verb' (e.g., 'is helped', 'is has', 'was won') — use the verb directly." },
-      { rx: /\b(must|should|can|will)\s+to\s+[a-z]+\b/, msg: "After 'must / should / can / will', use a clean base verb without 'to'." },
-      { rx: /\bto\s+(watching|improving|learning|working|helping|checking|fixing|making|taking|calling)\b/, msg: "After 'to', use the base verb (e.g., 'to watch / to improve'), not '-ing'." },
-      { rx: /\bdid\s+not\s+(went|had|felt|apologized|called|fixed|got|lost|forgot)\b/, msg: "After 'didn't', always return to the base verb (e.g., 'didn't feel / didn't apologize')." },
+      { rx: /\b(is|was|are)\s+(help|helps|helped|has|have|make|makes|work|works|want|wants|won|received)\b/, msg: "Avoid 'is/was + verb' (e.g., 'is helped', 'is has', 'was won')." },
+      { rx: /\b(must|should|can|will)\s+to\s+[a-z]+\b/, msg: "Use a bare verb after modals ('must / should / can / will') without 'to'." },
+      { rx: /\bto\s+(watching|improving|learning|working|helping|checking|fixing|making|taking|calling|returning)\b/, msg: "Use base verb after 'to' ('to watch / to return'), not '-ing'." },
+      { rx: /\bdid\s+not\s+(went|had|felt|apologized|called|fixed|got|lost|forgot)\b/, msg: "Use base verb after 'didn't' ('didn't feel / didn't apologize')." },
       { rx: /\bi\s+am\s+(understand|see|agree|know|have)\b/, msg: "Say 'I understand / I see / I agree' directly without 'am'." },
-      { rx: /\b(can|will|must|should)\s+(lost|went|came|took|saw|made)\b/, msg: "Use base verb after modals (e.g., 'can lose', not 'can lost')." },
+      { rx: /\b(can|will|must|should)\s+(lost|went|came|took|saw|made)\b/, msg: "Use base verb after modals ('can lose', not 'can lost')." },
+      { rx: /\b(felt|feel|was|am)\s+(exciting|interesting|boring)\b/, msg: "Use '-ed' for feelings ('I felt excited / interested'), not '-ing'." },
+      { rx: /\b(more better|more easier|more faster|most best)\b/, msg: "Avoid double comparatives ('better', not 'more better')." },
+      { rx: /\b(buyed|mans|peoples|childs|informations|advices)\b/, msg: "Check irregular plurals/past verbs ('bought', 'men', 'people', 'information')." },
       { rx: /\bthat\s+is\s+not\s+help\b/, msg: "Say 'that doesn't help' or 'that isn't helpful'." },
       { rx: /\bfocus\s+in\b/, msg: "Use 'focus ON' (not 'focus in')." },
       { rx: /\bin\s+hold\b/, msg: "Use 'ON hold' (not 'in hold')." },
+      { rx: /\bcustomer\s+angry\b/, msg: "Place adjectives before nouns ('angry customer')." },
     ];
 
-    const issues = [];
-    let grammarScore = wordCount >= 40 ? 96 : Math.round((wordCount / 40) * 85);
+    let grammarScore = wordCount >= 70 ? 92 : Math.round((wordCount / 70) * 82);
     traps.forEach((tr) => {
       if (tr.rx.test(lowerText)) {
         issues.push(tr.msg);
-        grammarScore -= 12;
+        grammarScore -= 13;
       }
     });
-    const grammar = Math.max(35, Math.min(100, grammarScore));
+    const grammar = Math.max(30, Math.min(96, grammarScore));
 
-    // Strengths & actionable feedback
-    const strengths = [];
-    if (wordCount >= 75) strengths.push(`Strong speaking stamina (${wordCount} words at ${wpm} WPM).`);
-    if (hasEmpathy) strengths.push("Included customer empathy / apology language.");
-    if (hasAction) strengths.push("Explained clear troubleshooting or resolution steps.");
-    if (hasClosing) strengths.push("Used a polite Call Center closing phrase.");
-    if (issues.length === 0 && wordCount >= 50) strengths.push("Zero major B1 spoken grammar traps detected.");
-
-    if (wordCount < 55) issues.push(`Try speaking longer (${wordCount} words captured — target 75–120 words / ~60s).`);
-    if (!hasEmpathy) issues.push("Start by acknowledging the customer's frustration or apologizing sincerely.");
-    if (!hasClosing) issues.push("End with a polite Call Center closing ('Is there anything else I can help you with today?').");
+    if (wordCount >= 100) strengths.push(`Sustained output (${wordCount} words at ${wpm} WPM).`);
+    if (uniqueConnectors >= 3) strengths.push(`Used ${uniqueConnectors} discourse connectors.`);
+    if (wordCount < 75) issues.push(`Speak longer (${wordCount} words captured — target 100-130 words / ~60s).`);
 
     const weighted = Math.round(
       flow * 0.25 +
-      clarity * 0.20 +
-      interaction * 0.25 +
-      vocabulary * 0.15 +
-      grammar * 0.15
+      clarity * 0.18 +
+      interaction * 0.22 +
+      vocabulary * 0.17 +
+      grammar * 0.18
     );
 
     return {

@@ -285,6 +285,27 @@ h4 { margin: 0 0 6px; font-size: 1rem; color: #fff; }
 }
 .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
+@media (max-width: 640px) {
+  .app-shell { padding: 12px 10px 44px; }
+  .topbar { padding: 10px 12px; gap: 8px; }
+  .brand-logo { width: 38px; height: 38px; }
+  .brand-title { font-size: 0.96rem; }
+  .brand-sub { font-size: 0.74rem; }
+  .hero-card, .card-panel, .trophy-card { padding: 18px 14px; border-radius: 16px; }
+  h1 { font-size: 1.32rem; }
+  h2 { font-size: 1.18rem; }
+  .feature-grid { grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .input-grid, .calib-row, .section-bars { grid-template-columns: 1fr; }
+  .read-sentence { font-size: 1.12rem; }
+  .form-footer, .btn-row.space-between { flex-direction: column; align-items: stretch; }
+  .btn-lg { width: 100%; }
+  .score-hero { justify-content: center; text-align: center; }
+  .cefr-ring { width: 100px; height: 100px; }
+  .cefr-code { font-size: 2rem; }
+  .score-big { font-size: 2rem; }
+  .result-actions .btn { width: 100%; }
+}
+
 @media print {
   body { background: #fff; color: #000; }
   .topbar, .result-actions, .toast { display: none !important; }

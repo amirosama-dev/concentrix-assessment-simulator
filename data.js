@@ -390,48 +390,47 @@ window.ASSESSMENT_FORMS = {
     "fluency": [
       {
         "id": "fl_a1",
-        "title": "Task 1: Missing Hotel Reservation",
+        "mode": "open",
+        "title": "Task 1: Open Opinion & Experience",
         "prepSeconds": 25,
         "speakSeconds": 75,
-        "prompt": "A customer calls because their hotel booking cannot be found. Explain how you would respond: acknowledge their concern, ask for verification details, explain your next step, and close politely.",
+        "prompt": "Do you prefer working alone or as part of a team? Explain your preference using a real example from work or study, and mention one challenge of the other option.",
         "keywords": [
-          "sorry",
-          "apologize",
-          "understand",
-          "name",
-          "booking",
-          "reservation",
-          "number",
-          "email",
-          "check",
-          "hold",
-          "confirm",
-          "help",
-          "anything else",
-          "day"
+          "prefer",
+          "team",
+          "alone",
+          "because",
+          "example",
+          "challenge",
+          "however",
+          "communication",
+          "responsibility",
+          "depend",
+          "experience",
+          "result"
         ]
       },
       {
         "id": "fl_a2",
-        "title": "Task 2: Live Customer Role-Play (Airport Assistance)",
+        "mode": "roleplay",
+        "title": "Task 2: Customer Escalation (Airport Assistance)",
         "prepSeconds": 15,
         "speakSeconds": 75,
-        "prompt": "Customer: \"My father is traveling alone and has difficulty walking. Can you arrange assistance at the airport?\" Respond directly as a customer service agent: ask relevant questions, explain what you will arrange, confirm details, and close politely.",
+        "prompt": "Customer: \"My father is 70, diabetic, and had knee surgery recently. He is flying alone tomorrow and has trouble walking. What exactly will you arrange for him and his medication?\" Respond directly as an airline agent.",
         "keywords": [
-          "glad",
-          "happy",
-          "help",
           "assist",
           "assistance",
           "flight",
-          "name",
           "seat",
+          "accessible",
           "wheelchair",
           "attendant",
-          "medical",
+          "medication",
+          "prescription",
+          "carry",
           "confirm",
           "email",
-          "anything else"
+          "check"
         ]
       }
     ]
@@ -815,35 +814,34 @@ window.ASSESSMENT_FORMS = {
     "fluency": [
       {
         "id": "fl_b1",
-        "title": "Task 1: Double Charge on Credit Card",
+        "mode": "open",
+        "title": "Task 1: Behavioral Past Story",
         "prepSeconds": 25,
         "speakSeconds": 75,
-        "prompt": "A customer notices they were charged twice ($200) for a single online order and sounds very stressed. Explain how you would calm them down, verify the transaction, process the refund, and reassure them before ending the call.",
+        "prompt": "Describe a difficult mistake or stressful problem you faced in the past. Explain what happened, how you resolved it, and what you learned or would do differently.",
         "keywords": [
-          "understand",
-          "apologize",
-          "sorry",
-          "frustration",
-          "order",
-          "verify",
-          "check",
-          "hold",
-          "refund",
-          "hours",
-          "business",
-          "email",
-          "confirmation",
-          "anything else"
+          "remember",
+          "happened",
+          "problem",
+          "mistake",
+          "calm",
+          "resolved",
+          "fixed",
+          "learned",
+          "experience",
+          "should",
+          "differently",
+          "finally"
         ]
       },
       {
         "id": "fl_b2",
-        "title": "Task 2: Live Customer Role-Play (Delayed Connecting Flight)",
+        "mode": "roleplay",
+        "title": "Task 2: Customer Escalation (Missed Connecting Flight)",
         "prepSeconds": 15,
         "speakSeconds": 75,
-        "prompt": "Customer: \"My flight was just delayed by four hours and I'm going to miss my connecting flight! What are you going to do?\" Respond live as an airline agent: empathize, check alternatives, rebook or offer options, and close professionally.",
+        "prompt": "Customer: \"My flight was delayed four hours and I am going to miss my connecting flight for an urgent client meeting! I refuse to wait until tomorrow — what are you going to do right now?\" Respond live as an airline agent.",
         "keywords": [
-          "sorry",
           "apologize",
           "understand",
           "booking",
@@ -853,10 +851,10 @@ window.ASSESSMENT_FORMS = {
           "next",
           "available",
           "rebook",
-          "seat",
-          "confirm",
+          "partner",
           "voucher",
-          "anything else"
+          "hotel",
+          "confirm"
         ]
       }
     ]
@@ -1254,48 +1252,46 @@ window.ASSESSMENT_FORMS = {
     "fluency": [
       {
         "id": "fl_c1",
-        "title": "Task 1: Damaged Item Before an Important Trip",
+        "mode": "open",
+        "title": "Task 1: Comparison & Opinion",
         "prepSeconds": 25,
         "speakSeconds": 75,
-        "prompt": "A customer opens their delivery and finds broken headphones the night before an international flight. Respond as a support agent: apologize sincerely, verify the order, arrange a fast replacement or refund, and close warmly.",
+        "prompt": "What are the main advantages and disadvantages of working from home compared to working in an office? Give clear reasons and a concrete example.",
         "keywords": [
-          "sorry",
-          "apologize",
-          "sincerely",
-          "understand",
-          "damaged",
-          "order",
-          "hold",
-          "replacement",
-          "express",
-          "shipping",
-          "delivery",
-          "refund",
-          "cost",
-          "anything else"
+          "advantage",
+          "disadvantage",
+          "home",
+          "office",
+          "commute",
+          "focus",
+          "distraction",
+          "teamwork",
+          "however",
+          "example",
+          "balance",
+          "prefer"
         ]
       },
       {
         "id": "fl_c2",
-        "title": "Task 2: Live Customer Role-Play (Out-of-Policy Refund Request)",
+        "mode": "roleplay",
+        "title": "Task 2: Customer Escalation (Out-of-Policy Refund)",
         "prepSeconds": 15,
         "speakSeconds": 75,
-        "prompt": "Customer: \"I bought this blender two months ago and it stopped working yesterday! I don't care about your 30-day policy — give me a full refund now!\" Respond live: stay calm, politely explain the policy, offer a constructive alternative, and close smoothly.",
+        "prompt": "Customer: \"I bought this appliance two months ago and it stopped working yesterday. I do not care about your 30-day policy — give me a full refund right now or I am canceling my membership!\" Respond live as a support agent.",
         "keywords": [
           "understand",
           "apologize",
-          "sorry",
           "policy",
           "unfortunately",
-          "days",
+          "thirty",
           "refund",
           "however",
           "offer",
           "replacement",
           "warranty",
           "credit",
-          "prefer",
-          "anything else"
+          "prefer"
         ]
       }
     ]
