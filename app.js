@@ -8,6 +8,32 @@
 
   const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwh_DKtkw5Hi8ngRBL4ZDx6wEkUO3nrKK9sMpAIUKxkxN7LTkRNq1SdMV6PVfnJyvZ2/exec";
   const PUBLIC_SIMULATOR_URL = "https://amirosama-dev.github.io/concentrix-assessment-simulator/";
+  const VIP_STORAGE_KEY = "amir_vip_unlocked_v1";
+  const VALID_VIP_HASHES = new Set(["v1_056baa5b", "v1_d8aa11b2"]);
+
+  function hashVipCode(raw) {
+    const clean = String(raw || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+    if (!clean) return "";
+    const s = "AIP26::" + clean;
+    let h = 2166136261 >>> 0;
+    for (let i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 16777619) >>> 0;
+    }
+    return "v1_" + h.toString(16).padStart(8, "0");
+  }
+  function isVipUnlocked() {
+    return safeGet(VIP_STORAGE_KEY, false) === true;
+  }
+  function tryUnlockVipCode(raw) {
+    const h = hashVipCode(raw);
+    if (VALID_VIP_HASHES.has(h)) {
+      safeSet(VIP_STORAGE_KEY, true);
+      updateVipUi();
+      return true;
+    }
+    return false;
+  }
 
   const WEIGHTS = {
     readAloud: 20,
@@ -119,6 +145,12 @@
   }
 
   function pickRandomForm(forceExclude) {
+    if (!isVipUnlocked()) {
+      state.formKey = "A";
+      state.form = window.ASSESSMENT_FORMS["A"];
+      updateCompletedNote();
+      return;
+    }
     const all = ["A", "B", "C"];
     const completed = safeGet("amir_cx_completed_forms_v1", []);
     let pool = all.filter((f) => !completed.includes(f) && f !== forceExclude);
@@ -131,16 +163,36 @@
     updateCompletedNote();
   }
 
+  function updateVipUi() {
+    const vip = isVipUnlocked();
+    const bar = $("vip-bar");
+    const badge = $("vip-status-badge");
+    const row = $("vip-input-row");
+    if (bar && badge && row) {
+      bar.classList.toggle("unlocked", vip);
+      badge.classList.toggle("unlocked", vip);
+      badge.textContent = vip ? "✓ VIP Unlocked — Forms A, B & C" : "Free Access: Form A";
+      row.style.display = vip ? "none" : "flex";
+    }
+    updateCompletedNote();
+  }
+
   function updateCompletedNote() {
     const completed = safeGet("amir_cx_completed_forms_v1", []);
     const note = $("completed-forms-note");
     if (!note) return;
+    if (!isVipUnlocked()) {
+      note.textContent = completed.includes("A")
+        ? "Form A completed • Enter a VIP Code to unlock Form B & Form C"
+        : "Free Tier: Form A • Unlock Form B & C with a VIP Code";
+      return;
+    }
     if (completed.length === 0) {
-      note.textContent = "Random assignment: Form A, B, or C";
+      note.textContent = "VIP Active: All 3 forms (A, B, C) unlocked";
     } else if (completed.length < 3) {
-      note.textContent = `Completed: ${completed.map((x) => "Form " + x).join(", ")} • Unseen form will be assigned`;
+      note.textContent = `VIP Active • Completed: ${completed.map((x) => "Form " + x).join(", ")} • Unseen form assigned next`;
     } else {
-      note.textContent = "All 3 forms completed • Retake any form anytime";
+      note.textContent = "VIP Active • All 3 forms completed • Retake anytime";
     }
   }
 
@@ -352,11 +404,32 @@
       showToast("Please enter a valid phone number.");
       return;
     }
+    const vipInput = $("vip-code-input");
+    if (!isVipUnlocked() && vipInput && vipInput.value.trim()) {
+      if (!tryUnlockVipCode(vipInput.value.trim())) {
+        showToast("Invalid VIP code. Leave blank to continue with Free Form A.");
+        return;
+      }
+      vipInput.value = "";
+      showToast("VIP Access Unlocked — Forms A, B & C are now available!");
+    }
     state.candidate = { name, email, phone };
     pickRandomForm(null);
     $("assigned-form-label").textContent = state.form.label;
     $("hud-form").textContent = state.form.code;
     showScreen("screen-mic");
+  });
+
+  $("btn-unlock-vip").addEventListener("click", () => {
+    const inp = $("vip-code-input");
+    const val = (inp && inp.value || "").trim();
+    if (!val) { showToast("Enter your VIP Access Code first."); return; }
+    if (tryUnlockVipCode(val)) {
+      inp.value = "";
+      showToast("VIP Unlocked! Forms A, B & C are now open.");
+    } else {
+      showToast("Invalid VIP code. Check the code in Amir's Telegram Group.");
+    }
   });
 
   // ---------------- SCREEN 2: AUDIO & MIC CHECK ----------------
@@ -1177,7 +1250,70 @@
           </div>
         `).join("");
 
+    renderResultsUpsellCard();
     showScreen("screen-results");
+  }
+
+  function renderResultsUpsellCard() {
+    const box = $("res-vip-upsell");
+    const nextBtn = $("btn-try-next-form");
+    if (!box) return;
+    const vip = isVipUnlocked();
+    const completed = safeGet("amir_cx_completed_forms_v1", []);
+    const remainingCount = Math.max(0, 3 - completed.length);
+
+    box.style.display = "block";
+    if (!vip) {
+      box.className = "vip-upsell-card";
+      box.innerHTML = `
+        <div class="eyebrow">NEXT STEP • 2 MORE EXAM VERSIONS REMAINING</div>
+        <h3>One Form Is Never Enough — You Don't Know Which Version You'll Get on Exam Day</h3>
+        <p>Real assessments rotate multiple versions with completely different dialogues, passages, and traps. Unlock <b>Form B</b> and <b>Form C</b> with your community VIP code so you walk into your real exam ready for any variation.</p>
+        <button type="button" class="btn btn-primary btn-lg" id="btn-upsell-unlock">🔓 Enter VIP Code to Unlock Form B &amp; Form C →</button>
+      `;
+      $("btn-upsell-unlock").addEventListener("click", openVipModal);
+      if (nextBtn) nextBtn.textContent = "🔒 Unlock Form B & Form C (VIP Code)";
+    } else if (remainingCount > 0) {
+      box.className = "vip-upsell-card vip-ready";
+      box.innerHTML = `
+        <div class="eyebrow">VIP ACCESS ACTIVE • ${remainingCount} UNSEEN FORM${remainingCount > 1 ? "S" : ""} REMAINING</div>
+        <h3>Don't Stop at ${escapeHtml(state.form.code)} — You Never Know Which Version You'll Face</h3>
+        <p>You still have <b>${remainingCount} unseen assessment version${remainingCount > 1 ? "s" : ""}</b> waiting in your VIP pack with brand-new audio clips, reading sentences, and speaking prompts.</p>
+        <button type="button" class="btn btn-success btn-lg" id="btn-upsell-next">🔁 Start Next Unseen Form Now →</button>
+      `;
+      $("btn-upsell-next").addEventListener("click", launchNextForm);
+      if (nextBtn) nextBtn.textContent = `🔁 Start Next Unseen Form (${remainingCount} Left)`;
+    } else {
+      box.className = "vip-upsell-card vip-ready";
+      box.innerHTML = `
+        <div class="eyebrow">VIP COMPLETE • ALL 3 FORMS FINISHED</div>
+        <h3>🏆 You Completed All 3 Assessment Variations (Form A, B &amp; C)!</h3>
+        <p>You have practiced across every version in the simulator. Retake any form anytime to push your score into solid B2/C1 territory.</p>
+      `;
+      if (nextBtn) nextBtn.textContent = "🔁 Retake Another Form";
+    }
+  }
+
+  function openVipModal() {
+    const bg = $("vip-modal-bg");
+    const inp = $("vip-modal-input");
+    const err = $("vip-modal-error");
+    if (!bg) return;
+    if (err) err.style.display = "none";
+    if (inp) inp.value = "";
+    bg.classList.add("open");
+    if (inp) inp.focus();
+  }
+  function closeVipModal() {
+    const bg = $("vip-modal-bg");
+    if (bg) bg.classList.remove("open");
+  }
+  function launchNextForm() {
+    const prev = state.formKey;
+    pickRandomForm(prev);
+    $("assigned-form-label").textContent = state.form.label;
+    $("hud-form").textContent = state.form.code;
+    startNewExamSession();
   }
 
   async function syncToWebhook() {
@@ -1194,7 +1330,7 @@
       name: state.candidate.name,
       email: state.candidate.email,
       phone: state.candidate.phone,
-      goal: `Concentrix Simulator — ${state.form.code}`,
+      goal: `Concentrix Simulator — ${state.form.code} (${isVipUnlocked() ? "VIP" : "Free"})`,
       cefr: state.finalReport.cefr,
       cefrTitle: `${state.finalReport.title} (${state.finalReport.verdictText})`,
       totalScore: state.finalReport.total,
@@ -1224,11 +1360,29 @@
   }
 
   $("btn-try-next-form").addEventListener("click", () => {
-    const prev = state.formKey;
-    pickRandomForm(prev);
-    $("assigned-form-label").textContent = state.form.label;
-    $("hud-form").textContent = state.form.code;
-    startNewExamSession();
+    if (!isVipUnlocked()) {
+      openVipModal();
+      return;
+    }
+    launchNextForm();
+  });
+
+  $("btn-vip-modal-close").addEventListener("click", closeVipModal);
+  $("vip-modal-bg").addEventListener("click", (e) => { if (e.target === $("vip-modal-bg")) closeVipModal(); });
+  $("btn-vip-modal-submit").addEventListener("click", () => {
+    const inp = $("vip-modal-input");
+    const err = $("vip-modal-error");
+    if (tryUnlockVipCode(inp ? inp.value : "")) {
+      closeVipModal();
+      showToast("VIP Unlocked! Starting next assessment form...");
+      launchNextForm();
+    } else if (err) {
+      err.textContent = "Invalid VIP Access Code. Please check the code posted in Amir's Telegram Group.";
+      err.style.display = "block";
+    }
+  });
+  $("vip-modal-input").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { e.preventDefault(); $("btn-vip-modal-submit").click(); }
   });
 
   $("btn-copy-whatsapp").addEventListener("click", () => {
@@ -1251,5 +1405,5 @@
   $("btn-print-report").addEventListener("click", () => window.print());
 
   checkBrowserCompatibility();
-  updateCompletedNote();
+  updateVipUi();
 })();

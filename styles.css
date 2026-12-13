@@ -312,3 +312,125 @@ h4 { margin: 0 0 6px; font-size: 1rem; color: #fff; }
   .trophy-card, .card-panel, .diag-group { background: #fff; color: #000; border: 1px solid #ccc; box-shadow: none; }
   .cefr-code, .score-big, .brand-title, h3 { color: #000; }
 }
+
+
+/* ---------- VIP ACCESS CODE BAR & MODAL ---------- */
+.vip-bar {
+  margin-top: 14px;
+  padding: 13px 14px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.7);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+}
+.vip-bar.unlocked {
+  border-color: rgba(16, 185, 129, 0.45);
+  background: rgba(16, 185, 129, 0.08);
+}
+.vip-bar-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.vip-label { font-size: 0.86rem; font-weight: 700; color: #e2e8f0; }
+.vip-status {
+  font-size: 0.76rem;
+  font-weight: 800;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(245, 158, 11, 0.16);
+  color: #fcd34d;
+  border: 1px solid rgba(245, 158, 11, 0.35);
+}
+.vip-status.unlocked {
+  background: rgba(16, 185, 129, 0.18);
+  color: #6ee7b7;
+  border-color: rgba(16, 185, 129, 0.45);
+}
+.vip-input-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.vip-input-row input {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(2, 6, 23, 0.75);
+  color: #fff;
+  font-size: 0.9rem;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+.vip-modal-bg {
+  position: fixed;
+  inset: 0;
+  background: rgba(2, 6, 23, 0.82);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  z-index: 120;
+}
+.vip-modal-bg.open { display: flex; }
+.vip-modal {
+  width: 100%;
+  max-width: 440px;
+  background: #0f172a;
+  border: 1px solid rgba(99, 102, 241, 0.45);
+  border-radius: 16px;
+  padding: 22px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+}
+.vip-modal-input {
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  background: #020617;
+  color: #fff;
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+.vip-modal-err {
+  margin-top: 8px;
+  font-size: 0.84rem;
+  color: #fda4af;
+  font-weight: 600;
+}
+@media (max-width: 640px) {
+  .vip-input-row { flex-direction: column; align-items: stretch; }
+  .vip-input-row .btn { width: 100%; }
+}
+
+.vip-upsell-card {
+  margin-top: 18px;
+  padding: 20px 22px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.14), rgba(15, 23, 42, 0.94));
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+}
+.vip-upsell-card.vip-ready {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.14), rgba(15, 23, 42, 0.94));
+  border-color: rgba(16, 185, 129, 0.45);
+}
+.vip-upsell-card h3 {
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: #fff;
+  margin: 8px 0 6px;
+  line-height: 1.38;
+}
+.vip-upsell-card p {
+  font-size: 0.92rem;
+  color: #cbd5e1;
+  margin: 0 0 14px;
+  line-height: 1.6;
+}
