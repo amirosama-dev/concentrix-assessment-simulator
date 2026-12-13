@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>English Assessment Simulator | Amir Interview Podcast</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- TOP HEADER -->
+    <header class="topbar">
+      <div class="brand-wrap">
+        <img src="assets/logo.jpg" alt="Amir Interview Podcast" class="brand-logo" onerror="this.style.display='none'" />
+        <div>
+          <div class="brand-title">Amir Interview Podcast</div>
+          <div class="brand-sub">English Communication Assessment Simulator</div>
+        </div>
+      </div>
+      <div class="topbar-meta" id="topbar-meta" style="display:none;">
+        <span class="pill pill-form" id="hud-form">Form A</span>
+        <span class="pill pill-sec" id="hud-section">Section 1/6</span>
+        <span class="pill pill-timer" id="hud-timer">⏱ 25:00</span>
+      </div>
+    </header>
+
+    <!-- ================================================================
+         SCREEN 1: REGISTRATION
+         ================================================================ -->
+    <section id="screen-entry" class="screen active">
+      <div class="hero-card">
+        <div class="eyebrow">6 SECTIONS • 3 RANDOMIZED FORMS • AUTOMATED VOICE SCORING</div>
+        <h1>Call Center English Assessment Simulator</h1>
+        <p class="muted" style="font-size:0.98rem; margin:6px 0 18px;">
+          Complete all six timed sections to receive your instant CEFR level (A2–C1) and section breakdown.
+        </p>
+
+        <div class="feature-grid">
+          <div class="feat"><span>🗣️</span><b>Read Aloud</b><small>12 Sentences</small></div>
+          <div class="feat"><span>🎧</span><b>Listen &amp; Repeat</b><small>9 Clips</small></div>
+          <div class="feat"><span>💬</span><b>Listening</b><small>2 Dialogues</small></div>
+          <div class="feat"><span>📐</span><b>Grammar</b><small>6 Items</small></div>
+          <div class="feat"><span>📚</span><b>Vocabulary</b><small>8 Items</small></div>
+          <div class="feat"><span>🔥</span><b>Fluency</b><small>2 Spoken Tasks</small></div>
+        </div>
+
+        <div id="browser-warning" class="alert-box warn" style="display:none;"></div>
+
+        <form id="entry-form" class="reg-form" novalidate>
+          <div class="form-head">
+            <h3>Candidate Registration</h3>
+            <span class="muted">One of three assessment forms is assigned automatically.</span>
+          </div>
+
+          <div class="input-grid">
+            <div class="field">
+              <label for="cand-name">Full Name</label>
+              <input id="cand-name" type="text" required placeholder="Enter your full name" autocomplete="name" />
+            </div>
+            <div class="field">
+              <label for="cand-email">Email Address</label>
+              <input id="cand-email" type="email" required placeholder="name@example.com" autocomplete="email" />
+            </div>
+            <div class="field">
+              <label for="cand-phone">Phone / WhatsApp</label>
+              <input id="cand-phone" type="tel" required placeholder="+20 / 010..." autocomplete="tel" />
+            </div>
+          </div>
+
+          <div class="form-footer">
+            <div class="completed-forms-badge" id="completed-forms-note"></div>
+            <button type="submit" class="btn btn-primary btn-lg" id="btn-to-mic">
+              Continue to Audio Check →
+            </button>
+          </div>
+        </form>
+
+        <p class="disclaimer">
+          Independent practice simulator by <b>Amir Interview Podcast</b>. Not affiliated with any employer or third-party testing vendor.
+        </p>
+      </div>
+    </section>
+
+    <!-- ================================================================
+         SCREEN 2: AUDIO & MICROPHONE CHECK
+         ================================================================ -->
+    <section id="screen-mic" class="screen">
+      <div class="card-panel">
+        <div class="eyebrow">PRE-TEST CHECK</div>
+        <h2>Speaker &amp; Microphone Check</h2>
+        <p class="muted" style="margin:4px 0 14px;">
+          Verify your audio output and microphone before the timer starts.
+        </p>
+
+        <div class="calib-row">
+          <div class="calib-box">
+            <h4>1. Speaker Check</h4>
+            <p class="muted">Confirm you hear the sample clip clearly.</p>
+            <button type="button" class="btn btn-secondary" id="btn-test-speaker">🔊 Play Sample</button>
+            <span id="speaker-status" class="status-tag"></span>
+          </div>
+
+          <div class="calib-box">
+            <h4>2. Microphone Check</h4>
+            <p class="muted">Click Start and read aloud:</p>
+            <div class="sample-quote">"Hello, my name is ready to start the English assessment."</div>
+
+            <div class="meter-wrap">
+              <div class="meter-bar" id="mic-test-meter"></div>
+            </div>
+
+            <div class="btn-row">
+              <button type="button" class="btn btn-primary" id="btn-test-mic">🎙️ Start Mic Test</button>
+              <button type="button" class="btn btn-ghost" id="btn-stop-mic-test" style="display:none;">⏹ Stop</button>
+            </div>
+            <div id="mic-test-output" class="mic-heard" style="display:none;"></div>
+          </div>
+        </div>
+
+        <div class="assigned-strip">
+          Assigned Assessment: <b id="assigned-form-label">Form A</b>
+          <span class="muted"> • 6 Sections • Approx. 20–25 minutes</span>
+        </div>
+
+        <div class="btn-row space-between" style="margin-top:20px;">
+          <button type="button" class="btn btn-ghost" id="btn-back-entry">← Back</button>
+          <button type="button" class="btn btn-success btn-lg" id="btn-begin-exam" disabled>
+            Start Assessment →
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================
+         SCREEN 3: TIMED EXAM PORTAL
+         ================================================================ -->
+    <section id="screen-exam" class="screen">
+      <div class="exam-progress-wrap">
+        <div class="exam-progress-meta">
+          <span id="exam-step-label">Section 1 • Read Aloud</span>
+          <span id="exam-progress-pct">0%</span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill" id="exam-progress-fill" style="width:0%;"></div>
+        </div>
+      </div>
+
+      <div id="exam-stage" class="card-panel"></div>
+    </section>
+
+    <!-- ================================================================
+         SCREEN 4: FINAL SCORE REPORT
+         ================================================================ -->
+    <section id="screen-results" class="screen">
+      <div class="trophy-card" id="trophy-card">
+        <div class="trophy-head">
+          <div class="brand-wrap">
+            <img src="assets/logo.jpg" alt="Amir Interview Podcast" class="brand-logo sm" onerror="this.style.display='none'" />
+            <div>
+              <div class="brand-title">Assessment Result Report</div>
+              <div class="brand-sub" id="res-meta-line">Candidate • Form A • Date</div>
+            </div>
+          </div>
+          <div class="verdict-pill" id="res-verdict-pill">PASS</div>
+        </div>
+
+        <div class="score-hero">
+          <div class="cefr-ring">
+            <div class="cefr-code" id="res-cefr">B2</div>
+            <div class="cefr-caption">CEFR Level</div>
+          </div>
+          <div class="score-details">
+            <div class="score-big"><span id="res-total">82</span><small> / 100</small></div>
+            <div class="score-title" id="res-cefr-title">Upper-Intermediate</div>
+            <p class="score-summary" id="res-summary-en"></p>
+          </div>
+        </div>
+
+        <div class="section-bars" id="res-section-bars"></div>
+        <div id="res-sync-status" class="sync-note"></div>
+      </div>
+
+      <div class="result-actions">
+        <button type="button" class="btn btn-primary btn-lg" id="btn-try-next-form">🔁 Try Another Form</button>
+        <button type="button" class="btn btn-success" id="btn-copy-whatsapp">📋 Copy Result</button>
+        <button type="button" class="btn btn-secondary" id="btn-print-report">🖨️ Print / Save PDF</button>
+      </div>
+
+      <div class="card-panel" style="margin-top:18px;">
+        <h3 style="margin-top:0;">Detailed Review</h3>
+
+        <details class="diag-group" open>
+          <summary>Section 6: Spoken Fluency</summary>
+          <div id="diag-fluency" class="diag-body"></div>
+        </details>
+
+        <details class="diag-group">
+          <summary>Section 1: Read Aloud</summary>
+          <div id="diag-read" class="diag-body"></div>
+        </details>
+
+        <details class="diag-group">
+          <summary>Section 2: Listen &amp; Repeat</summary>
+          <div id="diag-lr" class="diag-body"></div>
+        </details>
+
+        <details class="diag-group">
+          <summary>Sections 3–5: Listening, Grammar &amp; Vocabulary (Missed Items)</summary>
+          <div id="diag-mcq" class="diag-body"></div>
+        </details>
+      </div>
+    </section>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script src="data.js"></script>
+  <script src="speech-grader.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

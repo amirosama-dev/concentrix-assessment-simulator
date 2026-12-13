@@ -1,0 +1,1229 @@
+/* ============================================================================
+   ENGLISH ASSESSMENT SIMULATOR — MAIN ENGINE (100% CLEAN ENGLISH)
+   Amir Interview Podcast (@AmirInterviewPodcast)
+   ============================================================================ */
+
+(function () {
+  "use strict";
+
+  const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwh_DKtkw5Hi8ngRBL4ZDx6wEkUO3nrKK9sMpAIUKxkxN7LTkRNq1SdMV6PVfnJyvZ2/exec";
+  const PUBLIC_SIMULATOR_URL = "https://amirosama-dev.github.io/concentrix-assessment-simulator/";
+
+  const WEIGHTS = {
+    readAloud: 20,
+    listenRepeat: 20,
+    listening: 20,
+    grammar: 12,
+    vocabulary: 13,
+    fluency: 15,
+  };
+
+  const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+
+  function safeGet(k, fallback) {
+    try {
+      const v = window.localStorage.getItem(k);
+      return v ? JSON.parse(v) : fallback;
+    } catch (_) {
+      return fallback;
+    }
+  }
+  function safeSet(k, v) {
+    try { window.localStorage.setItem(k, JSON.stringify(v)); } catch (_) {}
+  }
+
+  const state = {
+    candidate: { name: "", email: "", phone: "" },
+    formKey: "A",
+    form: null,
+    micCalibrated: false,
+    micStream: null,
+    audioCtx: null,
+    analyser: null,
+    meterRaf: null,
+    examStartMs: 0,
+    examTimerId: null,
+    itemTimerId: null,
+    activeAudio: null,
+    voiceSession: null,
+
+    sectionIdx: 0,
+    phase: "intro",
+    itemIdx: 0,
+    retryUsed: {},
+
+    readResults: [],
+    lrResults: [],
+    convAnswers: {},
+    convPlays: {},
+    grammarAnswers: {},
+    vocabAnswers: {},
+    fluencyResults: [],
+    finalReport: null,
+  };
+
+  const SECTIONS = [
+    { key: "readAloud", num: 1, title: "Section 1: Read Aloud", desc: "Read each sentence aloud clearly within 20 seconds." },
+    { key: "listenRepeat", num: 2, title: "Section 2: Listen & Repeat", desc: "Listen once, then repeat the sentence accurately." },
+    { key: "listening", num: 3, title: "Section 3: Listening Comprehension", desc: "Listen to each conversation and select the best answer." },
+    { key: "grammar", num: 4, title: "Section 4: Grammar", desc: "Select the grammatically correct option or identify the error." },
+    { key: "vocabulary", num: 5, title: "Section 5: Vocabulary", desc: "Select the best word, synonym, or antonym." },
+    { key: "fluency", num: 6, title: "Section 6: Spoken Fluency", desc: "Respond aloud to each customer scenario within the time limit." },
+  ];
+
+  function $(id) { return document.getElementById(id); }
+
+  function showToast(msg) {
+    const el = $("toast");
+    el.textContent = msg;
+    el.classList.add("show");
+    clearTimeout(el._t);
+    el._t = setTimeout(() => el.classList.remove("show"), 2600);
+  }
+
+  function showScreen(id) {
+    document.querySelectorAll(".screen").forEach((s) => s.classList.remove("active"));
+    $(id).classList.add("active");
+    $("topbar-meta").style.display = id === "screen-exam" ? "flex" : "none";
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function escapeHtml(s) {
+    return String(s || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function formatMMSS(sec) {
+    const s = Math.max(0, Math.floor(sec));
+    const m = String(Math.floor(s / 60)).padStart(2, "0");
+    const r = String(s % 60).padStart(2, "0");
+    return `${m}:${r}`;
+  }
+
+  function stopItemTimersAndAudio() {
+    if (state.itemTimerId) {
+      clearInterval(state.itemTimerId);
+      state.itemTimerId = null;
+    }
+    if (state.activeAudio) {
+      try { state.activeAudio.pause(); state.activeAudio.currentTime = 0; } catch (_) {}
+      state.activeAudio = null;
+    }
+    if (state.meterRaf) {
+      cancelAnimationFrame(state.meterRaf);
+      state.meterRaf = null;
+    }
+  }
+
+  function pickRandomForm(forceExclude) {
+    const all = ["A", "B", "C"];
+    const completed = safeGet("amir_cx_completed_forms_v1", []);
+    let pool = all.filter((f) => !completed.includes(f) && f !== forceExclude);
+    if (pool.length === 0) {
+      pool = all.filter((f) => f !== forceExclude);
+    }
+    const chosen = pool[Math.floor(Math.random() * pool.length)] || "A";
+    state.formKey = chosen;
+    state.form = window.ASSESSMENT_FORMS[chosen];
+    updateCompletedNote();
+  }
+
+  function updateCompletedNote() {
+    const completed = safeGet("amir_cx_completed_forms_v1", []);
+    const note = $("completed-forms-note");
+    if (!note) return;
+    if (completed.length === 0) {
+      note.textContent = "Random assignment: Form A, B, or C";
+    } else if (completed.length < 3) {
+      note.textContent = `Completed: ${completed.map((x) => "Form " + x).join(", ")} • Unseen form will be assigned`;
+    } else {
+      note.textContent = "All 3 forms completed • Retake any form anytime";
+    }
+  }
+
+  function checkBrowserCompatibility() {
+    const ua = navigator.userAgent || "";
+    const isInApp = /(FBAN|FBAV|Instagram|WhatsApp|Line|Snapchat)/i.test(ua);
+    const box = $("browser-warning");
+    if (!SpeechRec || isInApp) {
+      box.style.display = "block";
+      box.innerHTML = isInApp
+        ? "<b>Browser Required:</b> In-app browsers block microphone access. Open this link directly in <b>Chrome</b> or <b>Safari</b>."
+        : "<b>Unsupported Browser:</b> Voice scoring requires <b>Google Chrome</b>, <b>Microsoft Edge</b>, or <b>Safari</b>.";
+    } else {
+      box.style.display = "none";
+    }
+  }
+
+  async function ensureMicStream() {
+    if (state.micStream && state.micStream.active) return state.micStream;
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    state.micStream = stream;
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (AudioCtx) {
+      state.audioCtx = new AudioCtx();
+      const src = state.audioCtx.createMediaStreamSource(stream);
+      state.analyser = state.audioCtx.createAnalyser();
+      state.analyser.fftSize = 256;
+      src.connect(state.analyser);
+    }
+    return stream;
+  }
+
+  function startVolumeMeter(barId, onFrame) {
+    if (state.meterRaf) cancelAnimationFrame(state.meterRaf);
+    const bar = $(barId);
+    if (!state.analyser || !bar) return;
+    const data = new Uint8Array(state.analyser.frequencyBinCount);
+    const tick = () => {
+      state.analyser.getByteTimeDomainData(data);
+      let sumSq = 0;
+      for (let i = 0; i < data.length; i++) {
+        const v = (data[i] - 128) / 128;
+        sumSq += v * v;
+      }
+      const rms = Math.sqrt(sumSq / data.length);
+      const pct = Math.min(100, Math.max(3, Math.round(rms * 380)));
+      bar.style.width = pct + "%";
+      if (onFrame) onFrame(rms);
+      state.meterRaf = requestAnimationFrame(tick);
+    };
+    state.meterRaf = requestAnimationFrame(tick);
+  }
+
+  function createVoiceSession(opts) {
+    const { targetText, onLiveUpdate, meterBarId } = opts || {};
+    let active = false;
+    let startTs = 0;
+    let finalSegments = [];
+    let latestInterim = "";
+    let confValues = [];
+    let totalFrames = 0;
+    let voicedFrames = 0;
+    let rec = null;
+
+    function buildBestTranscript() {
+      const parts = finalSegments.map((alts) => {
+        if (!targetText || alts.length <= 1) return alts[0].transcript;
+        let best = alts[0].transcript;
+        let bestHits = -1;
+        const targetSet = new Set(window.SpeechGrader.tokenize(targetText));
+        alts.forEach((a) => {
+          const toks = window.SpeechGrader.tokenize(a.transcript);
+          const hits = toks.filter((w) => targetSet.has(w)).length;
+          if (hits > bestHits) {
+            bestHits = hits;
+            best = a.transcript;
+          }
+        });
+        return best;
+      });
+      if (latestInterim.trim()) parts.push(latestInterim.trim());
+      return parts.join(" ").replace(/\s+/g, " ").trim();
+    }
+
+    function spawnRec() {
+      if (!SpeechRec) return null;
+      const r = new SpeechRec();
+      r.lang = "en-US";
+      r.continuous = true;
+      r.interimResults = true;
+      r.maxAlternatives = 3;
+
+      r.onresult = (ev) => {
+        let interim = "";
+        for (let i = ev.resultIndex; i < ev.results.length; i++) {
+          const res = ev.results[i];
+          if (res.isFinal) {
+            const alts = [];
+            for (let a = 0; a < res.length; a++) {
+              alts.push({
+                transcript: res[a].transcript || "",
+                confidence: typeof res[a].confidence === "number" ? res[a].confidence : 0.88,
+              });
+            }
+            if (alts.length > 0) {
+              finalSegments.push(alts);
+              if (alts[0].confidence > 0) confValues.push(alts[0].confidence);
+            }
+          } else {
+            interim += (res[0] ? res[0].transcript : "") + " ";
+          }
+        }
+        latestInterim = interim.trim();
+        if (onLiveUpdate) onLiveUpdate(buildBestTranscript());
+      };
+
+      r.onerror = (ev) => {
+        if (ev.error === "not-allowed" || ev.error === "service-not-allowed") {
+          active = false;
+          showToast("Microphone permission blocked. Allow mic access in browser settings.");
+        }
+      };
+
+      r.onend = () => {
+        if (active) {
+          try { r.start(); } catch (_) {}
+        }
+      };
+      return r;
+    }
+
+    return {
+      async start() {
+        await ensureMicStream();
+        active = true;
+        startTs = Date.now();
+        finalSegments = [];
+        latestInterim = "";
+        confValues = [];
+        totalFrames = 0;
+        voicedFrames = 0;
+
+        if (meterBarId) {
+          startVolumeMeter(meterBarId, (rms) => {
+            totalFrames++;
+            if (rms > 0.018) voicedFrames++;
+          });
+        }
+        rec = spawnRec();
+        if (rec) {
+          try { rec.start(); } catch (_) {}
+        }
+      },
+      async stopAndFlush() {
+        active = false;
+        if (state.meterRaf) {
+          cancelAnimationFrame(state.meterRaf);
+          state.meterRaf = null;
+        }
+        if (rec) {
+          try { rec.stop(); } catch (_) {}
+        }
+        await new Promise((resolve) => setTimeout(resolve, 750));
+        const durationSec = Math.max(0.5, (Date.now() - startTs) / 1000);
+        const transcript = buildBestTranscript();
+        const avgConfidence = confValues.length
+          ? confValues.reduce((a, b) => a + b, 0) / confValues.length
+          : 0.87;
+        const voicedRatio = totalFrames > 0 ? voicedFrames / totalFrames : 0.6;
+        return { transcript, avgConfidence, durationSec, voicedRatio };
+      },
+      isActive() { return active; },
+    };
+  }
+
+  // ---------------- SCREEN 1: REGISTRATION ----------------
+  $("entry-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const name = $("cand-name").value.trim();
+    const email = $("cand-email").value.trim();
+    const phone = $("cand-phone").value.trim();
+    if (!name || name.length < 2) {
+      showToast("Please enter your full name.");
+      return;
+    }
+    if (!email || !email.includes("@") || !email.includes(".")) {
+      showToast("Please enter a valid email address.");
+      return;
+    }
+    if (!phone || phone.replace(/\D/g, "").length < 8) {
+      showToast("Please enter a valid phone number.");
+      return;
+    }
+    state.candidate = { name, email, phone };
+    pickRandomForm(null);
+    $("assigned-form-label").textContent = state.form.label;
+    $("hud-form").textContent = state.form.code;
+    showScreen("screen-mic");
+  });
+
+  // ---------------- SCREEN 2: AUDIO & MIC CHECK ----------------
+  $("btn-back-entry").addEventListener("click", () => {
+    if (state.voiceSession && state.voiceSession.isActive()) {
+      state.voiceSession.stopAndFlush();
+    }
+    showScreen("screen-entry");
+  });
+
+  $("btn-test-speaker").addEventListener("click", () => {
+    const sampleUrl = state.form ? state.form.listenRepeat[0].audio : "audio/lr_01.mp3";
+    stopItemTimersAndAudio();
+    const a = new Audio(sampleUrl);
+    state.activeAudio = a;
+    $("speaker-status").textContent = "Playing...";
+    a.onended = () => { $("speaker-status").textContent = "Audio OK"; };
+    a.onerror = () => { $("speaker-status").textContent = "Playback error"; };
+    a.play().catch(() => { $("speaker-status").textContent = "Tap again"; });
+  });
+
+  let micTestSession = null;
+  let micTestTimeout = null;
+
+  $("btn-test-mic").addEventListener("click", async () => {
+    if (!SpeechRec) {
+      showToast("Open this page in Chrome, Edge, or Safari for voice evaluation.");
+      return;
+    }
+    $("btn-test-mic").style.display = "none";
+    $("btn-stop-mic-test").style.display = "inline-flex";
+    const out = $("mic-test-output");
+    out.style.display = "block";
+    out.textContent = "Listening...";
+
+    try {
+      micTestSession = createVoiceSession({
+        targetText: "Hello my name is ready to start the English assessment",
+        meterBarId: "mic-test-meter",
+        onLiveUpdate: (txt) => {
+          out.innerHTML = `<b>Heard:</b> "${escapeHtml(txt)}"`;
+        },
+      });
+      await micTestSession.start();
+      clearTimeout(micTestTimeout);
+      micTestTimeout = setTimeout(() => finishMicTest(), 7000);
+    } catch (_) {
+      $("btn-test-mic").style.display = "inline-flex";
+      $("btn-stop-mic-test").style.display = "none";
+      out.textContent = "Microphone access denied. Enable mic permission in browser settings.";
+    }
+  });
+
+  $("btn-stop-mic-test").addEventListener("click", () => finishMicTest());
+
+  async function finishMicTest() {
+    clearTimeout(micTestTimeout);
+    if (!micTestSession) return;
+    const sess = micTestSession;
+    micTestSession = null;
+    $("btn-stop-mic-test").disabled = true;
+    const res = await sess.stopAndFlush();
+    $("btn-stop-mic-test").disabled = false;
+    $("btn-stop-mic-test").style.display = "none";
+    $("btn-test-mic").style.display = "inline-flex";
+
+    const out = $("mic-test-output");
+    const words = window.SpeechGrader.tokenize(res.transcript);
+    if (words.length >= 3) {
+      state.micCalibrated = true;
+      $("btn-begin-exam").disabled = false;
+      out.innerHTML = `✅ <b>Microphone ready.</b> Captured: <i>"${escapeHtml(res.transcript)}"</i>`;
+    } else {
+      out.innerHTML = `⚠️ <b>No clear speech detected.</b> Speak closer to your microphone and try again.`;
+    }
+  }
+
+  $("btn-begin-exam").addEventListener("click", () => {
+    startNewExamSession();
+  });
+
+  // ---------------- EXAM ENGINE ----------------
+  function startNewExamSession() {
+    stopItemTimersAndAudio();
+    state.sectionIdx = 0;
+    state.phase = "intro";
+    state.itemIdx = 0;
+    state.retryUsed = {};
+    state.readResults = [];
+    state.lrResults = [];
+    state.convAnswers = {};
+    state.convPlays = {};
+    state.grammarAnswers = {};
+    state.vocabAnswers = {};
+    state.fluencyResults = [];
+    state.finalReport = null;
+
+    state.examStartMs = Date.now();
+    clearInterval(state.examTimerId);
+    const totalBudgetSec = 25 * 60;
+    state.examTimerId = setInterval(() => {
+      const elapsed = Math.floor((Date.now() - state.examStartMs) / 1000);
+      const left = totalBudgetSec - elapsed;
+      const el = $("hud-timer");
+      if (left >= 0) {
+        el.textContent = "⏱ " + formatMMSS(left);
+        el.classList.toggle("warn", left <= 180);
+      } else {
+        el.textContent = "⏱ +" + formatMMSS(Math.abs(left));
+        el.classList.add("warn");
+      }
+    }, 1000);
+
+    showScreen("screen-exam");
+    renderCurrentStage();
+  }
+
+  function updateExamProgress() {
+    const sec = SECTIONS[state.sectionIdx];
+    $("hud-section").textContent = `Section ${sec.num}/6`;
+    $("exam-step-label").textContent = sec.title;
+    const pct = Math.min(99, Math.round((state.sectionIdx / SECTIONS.length) * 100));
+    $("exam-progress-pct").textContent = `${pct}%`;
+    $("exam-progress-fill").style.width = `${pct}%`;
+  }
+
+  function renderCurrentStage() {
+    stopItemTimersAndAudio();
+    updateExamProgress();
+    const sec = SECTIONS[state.sectionIdx];
+    if (state.phase === "intro") {
+      renderSectionIntro(sec);
+      return;
+    }
+    if (sec.key === "readAloud") renderReadAloudItem();
+    else if (sec.key === "listenRepeat") renderListenRepeatItem();
+    else if (sec.key === "listening") renderListeningConv();
+    else if (sec.key === "grammar") renderGrammarItem();
+    else if (sec.key === "vocabulary") renderVocabItem();
+    else if (sec.key === "fluency") renderFluencyTask();
+  }
+
+  function renderSectionIntro(sec) {
+    const icons = ["🗣️", "🎧", "💬", "📐", "📚", "🔥"];
+    const counts = [
+      `${state.form.readAloud.length} Items • 20 Points`,
+      `${state.form.listenRepeat.length} Items • 20 Points`,
+      `${state.form.conversations.length} Dialogues • 20 Points`,
+      `${state.form.grammar.length} Items • 12 Points`,
+      `${state.form.vocabulary.length} Items • 13 Points`,
+      `${state.form.fluency.length} Tasks • 15 Points`,
+    ];
+    $("exam-stage").innerHTML = `
+      <div class="section-intro">
+        <div class="big-icon">${icons[state.sectionIdx]}</div>
+        <div class="eyebrow">${counts[state.sectionIdx]}</div>
+        <h2>${sec.title}</h2>
+        <p class="muted" style="font-size:1rem; max-width:560px; margin:10px auto 24px;">${sec.desc}</p>
+        <button class="btn btn-primary btn-lg" id="btn-start-sec">Begin Section →</button>
+      </div>
+    `;
+    $("btn-start-sec").addEventListener("click", () => {
+      state.phase = "item";
+      state.itemIdx = 0;
+      renderCurrentStage();
+    });
+  }
+
+  function advanceSection() {
+    if (state.sectionIdx + 1 < SECTIONS.length) {
+      state.sectionIdx++;
+      state.phase = "intro";
+      state.itemIdx = 0;
+      renderCurrentStage();
+    } else {
+      finalizeAndScoreAll();
+    }
+  }
+
+  // ---------------- SECTION 1: READ ALOUD ----------------
+  function renderReadAloudItem() {
+    const list = state.form.readAloud;
+    const item = list[state.itemIdx];
+    const retryKey = "ra_" + state.itemIdx;
+
+    $("exam-stage").innerHTML = `
+      <div class="btn-row space-between">
+        <span class="eyebrow">Read Aloud • ${state.itemIdx + 1} / ${list.length}</span>
+        <span class="timer-badge-lg" id="ra-timer">20s</span>
+      </div>
+
+      <div class="prompt-card">
+        <div class="read-sentence">${escapeHtml(item.text)}</div>
+      </div>
+
+      <div class="meter-wrap"><div class="meter-bar" id="ra-meter"></div></div>
+      <div id="ra-status" style="min-height:32px; margin-bottom:12px;"></div>
+
+      <div class="btn-row space-between">
+        <button class="btn btn-primary btn-lg" id="btn-ra-rec">🎙️ Record</button>
+        <button class="btn btn-success btn-lg" id="btn-ra-submit" style="display:none;">Submit &amp; Next →</button>
+      </div>
+    `;
+
+    let sess = null;
+    let secs = 20;
+
+    $("btn-ra-rec").addEventListener("click", async () => {
+      $("btn-ra-rec").style.display = "none";
+      $("btn-ra-submit").style.display = "inline-flex";
+      $("ra-status").innerHTML = `<span class="rec-banner"><span class="rec-dot"></span> Recording...</span>`;
+
+      sess = createVoiceSession({ targetText: item.text, meterBarId: "ra-meter" });
+      state.voiceSession = sess;
+      await sess.start();
+
+      state.itemTimerId = setInterval(() => {
+        secs--;
+        $("ra-timer").textContent = `${Math.max(0, secs)}s`;
+        if (secs <= 0) submitRead();
+      }, 1000);
+    });
+
+    $("btn-ra-submit").addEventListener("click", () => submitRead());
+
+    async function submitRead() {
+      stopItemTimersAndAudio();
+      if (!sess) return;
+      const activeSess = sess;
+      sess = null;
+      $("btn-ra-submit").disabled = true;
+      $("ra-status").innerHTML = `<span class="muted">Processing...</span>`;
+
+      const raw = await activeSess.stopAndFlush();
+      const words = window.SpeechGrader.tokenize(raw.transcript);
+
+      if (words.length === 0 && !state.retryUsed[retryKey]) {
+        state.retryUsed[retryKey] = true;
+        $("ra-status").innerHTML = `<div class="alert-box warn">No speech detected. Speak clearly and retry.</div>`;
+        $("btn-ra-submit").disabled = false;
+        $("btn-ra-submit").style.display = "none";
+        $("btn-ra-rec").style.display = "inline-flex";
+        secs = 20;
+        $("ra-timer").textContent = "20s";
+        return;
+      }
+
+      const graded = window.SpeechGrader.gradeSentence(item.text, raw.transcript, raw.avgConfidence, raw.durationSec);
+      state.readResults[state.itemIdx] = { id: item.id, target: item.text, rawTranscript: raw.transcript, ...graded };
+
+      if (state.itemIdx + 1 < list.length) {
+        state.itemIdx++;
+        renderReadAloudItem();
+      } else {
+        advanceSection();
+      }
+    }
+  }
+
+  // ---------------- SECTION 2: LISTEN & REPEAT ----------------
+  function renderListenRepeatItem() {
+    const list = state.form.listenRepeat;
+    const item = list[state.itemIdx];
+    const retryKey = "lr_" + state.itemIdx;
+    let played = false;
+    let sess = null;
+    let secs = 18;
+
+    $("exam-stage").innerHTML = `
+      <div class="btn-row space-between">
+        <span class="eyebrow">Listen &amp; Repeat • ${state.itemIdx + 1} / ${list.length}</span>
+        <span class="timer-badge-lg" id="lr-timer">18s</span>
+      </div>
+
+      <div class="prompt-card" style="text-align:center;">
+        <button class="btn btn-primary btn-lg" id="btn-lr-play">🔊 Play Audio (1 Play)</button>
+        <div id="lr-status" style="margin-top:14px; min-height:28px;"></div>
+      </div>
+
+      <div class="meter-wrap"><div class="meter-bar" id="lr-meter"></div></div>
+
+      <div class="btn-row space-between">
+        <button class="btn btn-secondary" id="btn-lr-rec" style="display:none;">🎙️ Retry Recording</button>
+        <button class="btn btn-success btn-lg" id="btn-lr-submit" style="display:none;">Submit &amp; Next →</button>
+      </div>
+    `;
+
+    $("btn-lr-play").addEventListener("click", () => {
+      if (played) return;
+      played = true;
+      $("btn-lr-play").disabled = true;
+      $("btn-lr-play").textContent = "🔊 Playing...";
+      const a = new Audio(item.audio);
+      state.activeAudio = a;
+      a.onended = () => startLrRecording();
+      a.onerror = () => {
+        showToast("Audio failed to load. Please retry.");
+        played = false;
+        $("btn-lr-play").disabled = false;
+        $("btn-lr-play").textContent = "🔊 Play Audio (1 Play)";
+      };
+      a.play().catch(() => {
+        played = false;
+        $("btn-lr-play").disabled = false;
+        $("btn-lr-play").textContent = "🔊 Play Audio (1 Play)";
+      });
+    });
+
+    $("btn-lr-rec").addEventListener("click", () => startLrRecording());
+    $("btn-lr-submit").addEventListener("click", () => submitLr());
+
+    async function startLrRecording() {
+      $("btn-lr-play").textContent = "✔ Played";
+      $("btn-lr-rec").style.display = "none";
+      $("btn-lr-submit").style.display = "inline-flex";
+      $("lr-status").innerHTML = `<span class="rec-banner"><span class="rec-dot"></span> Recording — Repeat now</span>`;
+
+      secs = 18;
+      $("lr-timer").textContent = "18s";
+      sess = createVoiceSession({ targetText: item.text, meterBarId: "lr-meter" });
+      state.voiceSession = sess;
+      await sess.start();
+
+      state.itemTimerId = setInterval(() => {
+        secs--;
+        $("lr-timer").textContent = `${Math.max(0, secs)}s`;
+        if (secs <= 0) submitLr();
+      }, 1000);
+    }
+
+    async function submitLr() {
+      stopItemTimersAndAudio();
+      if (!sess) return;
+      const activeSess = sess;
+      sess = null;
+      $("btn-lr-submit").disabled = true;
+      $("lr-status").innerHTML = `<span class="muted">Processing...</span>`;
+
+      const raw = await activeSess.stopAndFlush();
+      const words = window.SpeechGrader.tokenize(raw.transcript);
+
+      if (words.length === 0 && !state.retryUsed[retryKey]) {
+        state.retryUsed[retryKey] = true;
+        $("lr-status").innerHTML = `<div class="alert-box warn">No speech detected. Retry recording.</div>`;
+        $("btn-lr-submit").disabled = false;
+        $("btn-lr-submit").style.display = "none";
+        $("btn-lr-rec").style.display = "inline-flex";
+        return;
+      }
+
+      const graded = window.SpeechGrader.gradeSentence(item.text, raw.transcript, raw.avgConfidence, raw.durationSec);
+      state.lrResults[state.itemIdx] = { id: item.id, target: item.text, rawTranscript: raw.transcript, ...graded };
+
+      if (state.itemIdx + 1 < list.length) {
+        state.itemIdx++;
+        renderListenRepeatItem();
+      } else {
+        advanceSection();
+      }
+    }
+  }
+
+  // ---------------- SECTION 3: LISTENING COMPREHENSION ----------------
+  function renderListeningConv() {
+    const convs = state.form.conversations;
+    const conv = convs[state.itemIdx];
+    const plays = state.convPlays[state.itemIdx] || 0;
+    const maxPlays = 2;
+
+    const qHtml = conv.questions.map((q, qIdx) => {
+      const key = `${state.itemIdx}_${qIdx}`;
+      const chosen = state.convAnswers[key];
+      const opts = q.options.map((opt, oIdx) => `
+        <button type="button" class="mcq-opt ${chosen === oIdx ? "selected" : ""}" data-q="${qIdx}" data-o="${oIdx}">
+          ${String.fromCharCode(65 + oIdx)}. ${escapeHtml(opt)}
+        </button>
+      `).join("");
+      return `
+        <div class="conv-q">
+          <div><b>Q${qIdx + 1}.</b> ${escapeHtml(q.q)}</div>
+          <div class="mcq-list">${opts}</div>
+        </div>
+      `;
+    }).join("");
+
+    $("exam-stage").innerHTML = `
+      <div class="btn-row space-between">
+        <span class="eyebrow">Listening • Dialogue ${state.itemIdx + 1} / ${convs.length}</span>
+        <span class="pill" id="conv-plays-pill">Plays left: ${maxPlays - plays} / ${maxPlays}</span>
+      </div>
+      <h3>${escapeHtml(conv.title)}</h3>
+
+      <div class="conv-block">
+        <div class="btn-row">
+          <button type="button" class="btn btn-primary" id="btn-conv-play" ${plays >= maxPlays ? "disabled" : ""}>
+            🔊 Play Conversation
+          </button>
+          <span id="conv-audio-status" class="muted"></span>
+        </div>
+        ${qHtml}
+      </div>
+
+      <div class="btn-row space-between">
+        <span class="muted" id="conv-answered-count"></span>
+        <button type="button" class="btn btn-success btn-lg" id="btn-conv-next">
+          ${state.itemIdx + 1 < convs.length ? "Next Dialogue →" : "Continue →"}
+        </button>
+      </div>
+    `;
+
+    function refreshCount() {
+      let ans = 0;
+      conv.questions.forEach((_, qi) => {
+        if (state.convAnswers[`${state.itemIdx}_${qi}`] !== undefined) ans++;
+      });
+      $("conv-answered-count").textContent = `Answered: ${ans} / ${conv.questions.length}`;
+    }
+    refreshCount();
+
+    $("btn-conv-play").addEventListener("click", () => {
+      const used = state.convPlays[state.itemIdx] || 0;
+      if (used >= maxPlays) return;
+      stopItemTimersAndAudio();
+      state.convPlays[state.itemIdx] = used + 1;
+      $("conv-plays-pill").textContent = `Plays left: ${maxPlays - (used + 1)} / ${maxPlays}`;
+      $("btn-conv-play").disabled = true;
+      $("conv-audio-status").textContent = "Playing...";
+
+      const a = new Audio(conv.audio);
+      state.activeAudio = a;
+      a.onended = () => {
+        $("conv-audio-status").textContent = "Completed";
+        if (state.convPlays[state.itemIdx] < maxPlays) $("btn-conv-play").disabled = false;
+      };
+      a.play().catch(() => {
+        state.convPlays[state.itemIdx] = used;
+        $("btn-conv-play").disabled = false;
+        $("conv-audio-status").textContent = "Tap Play again";
+      });
+    });
+
+    $("exam-stage").querySelectorAll(".mcq-opt").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const qi = Number(btn.dataset.q);
+        const oi = Number(btn.dataset.o);
+        state.convAnswers[`${state.itemIdx}_${qi}`] = oi;
+        btn.parentElement.querySelectorAll(".mcq-opt").forEach((b) => b.classList.remove("selected"));
+        btn.classList.add("selected");
+        refreshCount();
+      });
+    });
+
+    $("btn-conv-next").addEventListener("click", () => {
+      const missing = conv.questions.some((_, qi) => state.convAnswers[`${state.itemIdx}_${qi}`] === undefined);
+      if (missing) {
+        showToast("Please answer all questions before continuing.");
+        return;
+      }
+      if (state.itemIdx + 1 < convs.length) {
+        state.itemIdx++;
+        renderListeningConv();
+      } else {
+        advanceSection();
+      }
+    });
+  }
+
+  // ---------------- SECTION 4 & 5: GRAMMAR & VOCABULARY ----------------
+  function renderMcqPool(pool, answerMap, sectionTitle) {
+    const q = pool[state.itemIdx];
+    const chosen = answerMap[state.itemIdx];
+    const opts = q.options.map((opt, idx) => `
+      <button type="button" class="mcq-opt ${chosen === idx ? "selected" : ""}" data-o="${idx}">
+        ${String.fromCharCode(65 + idx)}. ${escapeHtml(opt)}
+      </button>
+    `).join("");
+
+    $("exam-stage").innerHTML = `
+      <div class="btn-row space-between">
+        <span class="eyebrow">${sectionTitle} • ${state.itemIdx + 1} / ${pool.length}</span>
+      </div>
+      <div class="prompt-card">
+        <div style="font-size:1.1rem; font-weight:700; color:#fff;">${escapeHtml(q.prompt)}</div>
+        <div class="mcq-list">${opts}</div>
+      </div>
+      <div class="btn-row" style="justify-content:flex-end;">
+        <button type="button" class="btn btn-success btn-lg" id="btn-mcq-next">
+          ${state.itemIdx + 1 < pool.length ? "Next →" : "Continue →"}
+        </button>
+      </div>
+    `;
+
+    $("exam-stage").querySelectorAll(".mcq-opt").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        answerMap[state.itemIdx] = Number(btn.dataset.o);
+        btn.parentElement.querySelectorAll(".mcq-opt").forEach((b) => b.classList.remove("selected"));
+        btn.classList.add("selected");
+      });
+    });
+
+    $("btn-mcq-next").addEventListener("click", () => {
+      if (answerMap[state.itemIdx] === undefined) {
+        showToast("Select an answer to continue.");
+        return;
+      }
+      if (state.itemIdx + 1 < pool.length) {
+        state.itemIdx++;
+        renderMcqPool(pool, answerMap, sectionTitle);
+      } else {
+        advanceSection();
+      }
+    });
+  }
+
+  function renderGrammarItem() {
+    renderMcqPool(state.form.grammar, state.grammarAnswers, "Grammar");
+  }
+  function renderVocabItem() {
+    renderMcqPool(state.form.vocabulary, state.vocabAnswers, "Vocabulary");
+  }
+
+  // ---------------- SECTION 6: SPOKEN FLUENCY ----------------
+  function renderFluencyTask() {
+    const list = state.form.fluency;
+    const task = list[state.itemIdx];
+    const retryKey = "fl_" + state.itemIdx;
+    let prepLeft = task.prepSeconds || 20;
+    let speakLeft = task.speakSeconds || 75;
+    let spokenElapsed = 0;
+    let sess = null;
+
+    $("exam-stage").innerHTML = `
+      <div class="btn-row space-between">
+        <span class="eyebrow">Spoken Fluency • ${state.itemIdx + 1} / ${list.length}</span>
+        <span class="timer-badge-lg" id="fl-timer">Prep: ${prepLeft}s</span>
+      </div>
+
+      <div class="prompt-card">
+        <div style="font-size:1.08rem; font-weight:700; color:#fff; line-height:1.7;">${escapeHtml(task.prompt)}</div>
+      </div>
+
+      <div class="meter-wrap"><div class="meter-bar" id="fl-meter"></div></div>
+      <div id="fl-status" style="min-height:34px; margin-bottom:12px;">
+        <span class="pill">Preparation Time</span>
+      </div>
+
+      <div class="btn-row space-between">
+        <button class="btn btn-primary btn-lg" id="btn-fl-start">🎙️ Start Speaking</button>
+        <button class="btn btn-success btn-lg" id="btn-fl-finish" style="display:none;" disabled>Finish (min 15s)</button>
+      </div>
+    `;
+
+    state.itemTimerId = setInterval(() => {
+      prepLeft--;
+      $("fl-timer").textContent = `Prep: ${Math.max(0, prepLeft)}s`;
+      if (prepLeft <= 0) beginSpeaking();
+    }, 1000);
+
+    $("btn-fl-start").addEventListener("click", () => beginSpeaking());
+    $("btn-fl-finish").addEventListener("click", () => finishFluency());
+
+    async function beginSpeaking() {
+      stopItemTimersAndAudio();
+      $("btn-fl-start").style.display = "none";
+      $("btn-fl-finish").style.display = "inline-flex";
+      $("btn-fl-finish").disabled = true;
+      spokenElapsed = 0;
+      speakLeft = task.speakSeconds || 75;
+      $("fl-timer").textContent = `Speak: ${speakLeft}s`;
+      $("fl-status").innerHTML = `<span class="rec-banner"><span class="rec-dot"></span> Recording...</span>`;
+
+      sess = createVoiceSession({
+        meterBarId: "fl-meter",
+        onLiveUpdate: (txt) => {
+          const cnt = window.SpeechGrader.tokenize(txt).length;
+          $("fl-status").innerHTML = `<span class="rec-banner"><span class="rec-dot"></span> Recording • ${cnt} words</span>`;
+        },
+      });
+      state.voiceSession = sess;
+      await sess.start();
+
+      state.itemTimerId = setInterval(() => {
+        spokenElapsed++;
+        speakLeft--;
+        $("fl-timer").textContent = `Speak: ${Math.max(0, speakLeft)}s`;
+        if (spokenElapsed >= 15) {
+          $("btn-fl-finish").disabled = false;
+          $("btn-fl-finish").textContent = "Finish & Submit →";
+        }
+        if (speakLeft <= 0) finishFluency();
+      }, 1000);
+    }
+
+    async function finishFluency() {
+      stopItemTimersAndAudio();
+      if (!sess) return;
+      const activeSess = sess;
+      sess = null;
+      $("btn-fl-finish").disabled = true;
+      $("fl-status").innerHTML = `<span class="muted">Scoring response...</span>`;
+
+      const raw = await activeSess.stopAndFlush();
+      const words = window.SpeechGrader.tokenize(raw.transcript);
+
+      if (words.length < 4 && !state.retryUsed[retryKey]) {
+        state.retryUsed[retryKey] = true;
+        $("fl-status").innerHTML = `<div class="alert-box warn">No speech detected. Retry recording.</div>`;
+        $("btn-fl-finish").style.display = "none";
+        $("btn-fl-start").style.display = "inline-flex";
+        $("btn-fl-start").textContent = "🎙️ Retry Speaking";
+        return;
+      }
+
+      const graded = window.SpeechGrader.gradeFluency(task, raw.transcript, raw.avgConfidence, raw.durationSec, raw.voicedRatio);
+      state.fluencyResults[state.itemIdx] = { id: task.id, title: task.title, prompt: task.prompt, ...graded };
+
+      if (state.itemIdx + 1 < list.length) {
+        state.itemIdx++;
+        renderFluencyTask();
+      } else {
+        advanceSection();
+      }
+    }
+  }
+
+  // ---------------- FINAL SCORING ----------------
+  function finalizeAndScoreAll() {
+    stopItemTimersAndAudio();
+    clearInterval(state.examTimerId);
+
+    const raAvg = state.readResults.length
+      ? state.readResults.reduce((s, r) => s + r.score, 0) / state.readResults.length
+      : 0;
+    const raPts = Math.round((raAvg / 100) * WEIGHTS.readAloud * 10) / 10;
+
+    const lrAvg = state.lrResults.length
+      ? state.lrResults.reduce((s, r) => s + r.score, 0) / state.lrResults.length
+      : 0;
+    const lrPts = Math.round((lrAvg / 100) * WEIGHTS.listenRepeat * 10) / 10;
+
+    let convRight = 0, convTotal = 0;
+    const missedMcqs = [];
+    state.form.conversations.forEach((c, ci) => {
+      c.questions.forEach((q, qi) => {
+        convTotal++;
+        const ans = state.convAnswers[`${ci}_${qi}`];
+        if (ans === q.answer) convRight++;
+        else {
+          missedMcqs.push({
+            sec: "Listening",
+            prompt: `${c.title} — ${q.q}`,
+            yours: ans !== undefined ? q.options[ans] : "(No answer)",
+            right: q.options[q.answer],
+          });
+        }
+      });
+    });
+    const listPct = convTotal ? Math.round((convRight / convTotal) * 100) : 0;
+    const listPts = Math.round((convRight / Math.max(1, convTotal)) * WEIGHTS.listening * 10) / 10;
+
+    let gRight = 0;
+    state.form.grammar.forEach((q, i) => {
+      const ans = state.grammarAnswers[i];
+      if (ans === q.correct) gRight++;
+      else {
+        missedMcqs.push({
+          sec: "Grammar",
+          prompt: q.prompt,
+          yours: ans !== undefined ? q.options[ans] : "(No answer)",
+          right: q.options[q.correct] + (q.correction ? ` (${q.correction})` : ""),
+        });
+      }
+    });
+    const gPct = Math.round((gRight / state.form.grammar.length) * 100);
+    const gPts = Math.round((gRight / state.form.grammar.length) * WEIGHTS.grammar * 10) / 10;
+
+    let vRight = 0;
+    state.form.vocabulary.forEach((q, i) => {
+      const ans = state.vocabAnswers[i];
+      if (ans === q.correct) vRight++;
+      else {
+        missedMcqs.push({
+          sec: "Vocabulary",
+          prompt: q.prompt,
+          yours: ans !== undefined ? q.options[ans] : "(No answer)",
+          right: q.options[q.correct],
+        });
+      }
+    });
+    const vPct = Math.round((vRight / state.form.vocabulary.length) * 100);
+    const vPts = Math.round((vRight / state.form.vocabulary.length) * WEIGHTS.vocabulary * 10) / 10;
+
+    const flAvg = state.fluencyResults.length
+      ? state.fluencyResults.reduce((s, r) => s + r.score, 0) / state.fluencyResults.length
+      : 0;
+    const flPts = Math.round((flAvg / 100) * WEIGHTS.fluency * 10) / 10;
+
+    const total = Math.min(100, Math.round(raPts + lrPts + listPts + gPts + vPts + flPts));
+
+    let cefr, title, verdictClass, verdictText, summaryEn;
+    if (total >= 88) {
+      cefr = "C1";
+      title = "Advanced";
+      verdictClass = "verdict-pass";
+      verdictText = "PASS — C1";
+      summaryEn = "Strong accuracy, clarity, and spoken fluency above B2 hiring requirements.";
+    } else if (total >= 75) {
+      cefr = "B2";
+      title = "Upper-Intermediate";
+      verdictClass = "verdict-pass";
+      verdictText = "PASS — B2";
+      summaryEn = "Meets standard B2 English Call Center assessment requirements.";
+    } else if (total >= 64) {
+      cefr = "B1+";
+      title = "High Intermediate";
+      verdictClass = "verdict-mid";
+      verdictText = "BORDERLINE";
+      summaryEn = "Close to B2 threshold. Review lower-scoring sections below.";
+    } else if (total >= 50) {
+      cefr = "B1";
+      title = "Intermediate";
+      verdictClass = "verdict-fail";
+      verdictText = "BELOW B2";
+      summaryEn = "Below B2 pass threshold. Review missed items and voice breakdown below.";
+    } else {
+      cefr = "A2";
+      title = "Elementary";
+      verdictClass = "verdict-fail";
+      verdictText = "FOUNDATION";
+      summaryEn = "Below assessment pass threshold. Verify microphone clarity and practice core sections.";
+    }
+
+    const sectionsSummary = [
+      { name: "1. Read Aloud", pts: raPts, max: WEIGHTS.readAloud, pct: Math.round(raAvg) },
+      { name: "2. Listen & Repeat", pts: lrPts, max: WEIGHTS.listenRepeat, pct: Math.round(lrAvg) },
+      { name: "3. Listening", pts: listPts, max: WEIGHTS.listening, pct: listPct },
+      { name: "4. Grammar", pts: gPts, max: WEIGHTS.grammar, pct: gPct },
+      { name: "5. Vocabulary", pts: vPts, max: WEIGHTS.vocabulary, pct: vPct },
+      { name: "6. Fluency", pts: flPts, max: WEIGHTS.fluency, pct: Math.round(flAvg) },
+    ];
+
+    state.finalReport = { total, cefr, title, verdictClass, verdictText, summaryEn, sectionsSummary, missedMcqs };
+
+    const completed = safeGet("amir_cx_completed_forms_v1", []);
+    if (!completed.includes(state.formKey)) {
+      completed.push(state.formKey);
+      safeSet("amir_cx_completed_forms_v1", completed);
+    }
+
+    renderResultsScreen();
+    syncToWebhook();
+  }
+
+  function renderResultsScreen() {
+    const r = state.finalReport;
+    const dateStr = new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+    $("res-meta-line").textContent = `${state.candidate.name} • ${state.form.code} • ${dateStr}`;
+    $("res-verdict-pill").textContent = r.verdictText;
+    $("res-verdict-pill").className = "verdict-pill " + r.verdictClass;
+    $("res-cefr").textContent = r.cefr;
+    $("res-total").textContent = r.total;
+    $("res-cefr-title").textContent = r.title;
+    $("res-summary-en").textContent = r.summaryEn;
+
+    $("res-section-bars").innerHTML = r.sectionsSummary.map((s) => `
+      <div class="sec-bar-item">
+        <div class="sec-bar-top">
+          <span>${s.name}</span>
+          <span style="color:var(--gold);">${s.pts} / ${s.max} (${s.pct}%)</span>
+        </div>
+        <div class="sec-bar-track"><div class="sec-bar-fill" style="width:${s.pct}%;"></div></div>
+      </div>
+    `).join("");
+
+    $("diag-fluency").innerHTML = state.fluencyResults.map((f) => `
+      <div class="audit-row">
+        <div><b>${escapeHtml(f.title)}</b> — <span style="color:var(--gold); font-weight:800;">${f.score}%</span> (${f.wordCount} words • ${f.wpm} WPM • ${f.durationSec}s)</div>
+        <div class="heard-line">Flow ${f.breakdown.flow}% • Clarity ${f.breakdown.clarity}% • Interaction ${f.breakdown.interaction}% • Vocab ${f.breakdown.vocabulary}% • Grammar ${f.breakdown.grammar}%</div>
+        ${f.issues.length ? `<div style="color:#fde68a; margin-top:4px;">Notes: ${f.issues.map(escapeHtml).join(" | ")}</div>` : ""}
+        <div class="heard-line" style="margin-top:6px;"><i>Captured:</i> "${escapeHtml(f.transcript || "(none)")}"</div>
+      </div>
+    `).join("");
+
+    const renderWordAudit = (items) => items.map((item, idx) => {
+      const colored = item.wordReport.map((w) => {
+        const cls = w.status === "matched" ? "w-ok" : w.status === "close" ? "w-close" : "w-miss";
+        return `<span class="${cls}">${escapeHtml(w.word)}</span>`;
+      }).join(" ");
+      return `
+        <div class="audit-row">
+          <div style="display:flex; justify-content:space-between; gap:8px;">
+            <span><b>#${idx + 1}.</b> ${colored}</span>
+            <span style="color:var(--gold); font-weight:800; white-space:nowrap;">${item.score}%</span>
+          </div>
+          <div class="heard-line">Captured: "${escapeHtml(item.rawTranscript || "(none)")}"</div>
+        </div>
+      `;
+    }).join("");
+
+    $("diag-read").innerHTML = renderWordAudit(state.readResults);
+    $("diag-lr").innerHTML = renderWordAudit(state.lrResults);
+
+    $("diag-mcq").innerHTML = r.missedMcqs.length === 0
+      ? `<div class="alert-box good">100% accuracy across Listening, Grammar, and Vocabulary.</div>`
+      : r.missedMcqs.map((m) => `
+          <div class="audit-row">
+            <div><span class="pill" style="padding:2px 8px; font-size:0.75rem;">${m.sec}</span> <b>${escapeHtml(m.prompt)}</b></div>
+            <div style="color:#fda4af; margin-top:4px;">Your answer: ${escapeHtml(m.yours)}</div>
+            <div style="color:#6ee7b7;">Correct answer: ${escapeHtml(m.right)}</div>
+          </div>
+        `).join("");
+
+    showScreen("screen-results");
+  }
+
+  async function syncToWebhook() {
+    const el = $("res-sync-status");
+    if (!APPS_SCRIPT_URL) {
+      el.textContent = "Use Print / Save PDF to keep a copy of your score report.";
+      return;
+    }
+    el.textContent = "Saving score report...";
+    const s = state.finalReport.sectionsSummary;
+    const weakest = s.slice().sort((a, b) => a.pct - b.pct)[0];
+    const fluencyIssues = state.fluencyResults.flatMap((f) => f.issues || []);
+    const payload = {
+      name: state.candidate.name,
+      email: state.candidate.email,
+      phone: state.candidate.phone,
+      goal: `Concentrix Simulator — ${state.form.code}`,
+      cefr: state.finalReport.cefr,
+      cefrTitle: `${state.finalReport.title} (${state.finalReport.verdictText})`,
+      totalScore: state.finalReport.total,
+      grammarScore: `Read ${s[0].pct}% | Gram ${s[3].pct}%`,
+      listeningScore: `L&R ${s[1].pct}% | Conv ${s[2].pct}%`,
+      vocabScore: `Vocab ${s[4].pts}/${s[4].max} (${s[4].pct}%)`,
+      writingScore: `Fluency ${s[5].pts}/${s[5].max} (${s[5].pct}%)`,
+      weakestSkill: `${weakest.name} (${weakest.pct}%)`,
+      focusWarnings: 0,
+      pasteAttempts: 0,
+      writingIssues: fluencyIssues,
+      roadmap: state.finalReport.summaryEn,
+      w1Text: (state.fluencyResults[0] && state.fluencyResults[0].transcript) || "",
+      w2Text: (state.fluencyResults[1] && state.fluencyResults[1].transcript) || "",
+    };
+    try {
+      await fetch(APPS_SCRIPT_URL, {
+        method: "POST",
+        mode: "no-cors",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(payload),
+      });
+      el.textContent = `Report saved and emailed to ${state.candidate.email}.`;
+    } catch (_) {
+      el.textContent = "Use Print / Save PDF to keep a copy of your score report.";
+    }
+  }
+
+  $("btn-try-next-form").addEventListener("click", () => {
+    const prev = state.formKey;
+    pickRandomForm(prev);
+    $("assigned-form-label").textContent = state.form.label;
+    $("hud-form").textContent = state.form.code;
+    startNewExamSession();
+  });
+
+  $("btn-copy-whatsapp").addEventListener("click", () => {
+    const r = state.finalReport;
+    const lines = r.sectionsSummary.map((s) => `• ${s.name}: ${s.pct}%`).join("\n");
+    const txt =
+      `English Assessment Result — Amir Interview Podcast\n` +
+      `Name: ${state.candidate.name}\n` +
+      `Form: ${state.form.code}\n` +
+      `Level: ${r.cefr} (${r.total}/100) — ${r.verdictText}\n\n` +
+      `${lines}\n\n` +
+      `Try the assessment: ${PUBLIC_SIMULATOR_URL}`;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(() => showToast("Result copied.")).catch(() => showToast("Ready to screenshot."));
+    } else {
+      showToast("Ready to screenshot.");
+    }
+  });
+
+  $("btn-print-report").addEventListener("click", () => window.print());
+
+  checkBrowserCompatibility();
+  updateCompletedNote();
+})();
