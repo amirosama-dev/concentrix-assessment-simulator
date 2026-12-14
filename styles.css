@@ -484,6 +484,7 @@ h4 { margin: 0 0 6px; font-size: 1rem; color: #fff; }
   padding: 0;
   align-items: flex-start;
   overflow-y: auto;
+  overflow-x: hidden;
   background: radial-gradient(ellipse 80% 45% at 50% 0%, rgba(245, 196, 81, 0.1), transparent 60%), #050507;
 }
 .vip-modal.checkout-shell {
@@ -498,6 +499,7 @@ h4 { margin: 0 0 6px; font-size: 1rem; color: #fff; }
   border-radius: 0;
   box-shadow: none;
   padding: 18px 20px 44px;
+  box-sizing: border-box;
 }
 .checkout-topbar {
   display: flex;
@@ -540,6 +542,14 @@ h4 { margin: 0 0 6px; font-size: 1rem; color: #fff; }
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 18px;
   padding: 22px;
+  min-width: 0;
+  max-width: 100%;
+}
+.checkout-action-col .btn-gold-cta,
+.checkout-action-col .btn {
+  white-space: normal;
+  text-align: center;
+  line-height: 1.35;
 }
 .checkout-summary-col {
   border-color: rgba(245, 196, 81, 0.32);
@@ -755,9 +765,11 @@ h4 { margin: 0 0 6px; font-size: 1rem; color: #fff; }
 .btn-sm { padding: 7px 11px; font-size: 0.78rem; }
 
 @media (max-width: 780px) {
-  .checkout-grid { grid-template-columns: 1fr; gap: 14px; }
+  .checkout-grid { grid-template-columns: minmax(0, 1fr); gap: 14px; }
   .vip-modal.checkout-shell { padding: 14px 12px 36px; }
-  .checkout-summary-col, .checkout-action-col { padding: 16px; }
+  .checkout-summary-col, .checkout-action-col { padding: 15px; }
   .checkout-title { font-size: 1.24rem; }
   .price-new { font-size: 1.7rem; }
+  .transfer-num { font-size: 1.05rem; letter-spacing: 0.6px; }
+  .checkout-topbar { flex-wrap: wrap; }
 }
