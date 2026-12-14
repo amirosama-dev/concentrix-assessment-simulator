@@ -424,6 +424,8 @@
     }
     state.candidate = { name, email, phone };
     pickRandomForm(null);
+    state.sessionId = newSessionId("cx");
+    syncStartLead();
     $("assigned-form-label").textContent = state.form.label;
     $("hud-form").textContent = state.form.code;
     showScreen("screen-mic");
@@ -1327,9 +1329,35 @@
     const bg = $("vip-modal-bg");
     if (bg) bg.classList.remove("open");
   }
+  function newSessionId(prefix) {
+    return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+  }
+
+  function syncStartLead() {
+    if (!APPS_SCRIPT_URL || !state.candidate || !state.form) return;
+    const payload = {
+      eventType: "exam_started",
+      sessionId: state.sessionId || newSessionId("cx"),
+      name: state.candidate.name,
+      email: state.candidate.email,
+      phone: state.candidate.phone,
+      goal: `Concentrix Simulator — ${state.form.code} (${isVipUnlocked() ? "VIP" : "Free"})`,
+      cefr: "Started (In Progress)",
+      totalScore: "",
+    };
+    fetch(APPS_SCRIPT_URL, {
+      method: "POST",
+      mode: "no-cors",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify(payload),
+    }).catch(() => {});
+  }
+
   function launchNextForm() {
     const prev = state.formKey;
     pickRandomForm(prev);
+    state.sessionId = newSessionId("cx");
+    syncStartLead();
     $("assigned-form-label").textContent = state.form.label;
     $("hud-form").textContent = state.form.code;
     startNewExamSession();
@@ -1346,6 +1374,8 @@
     const weakest = s.slice().sort((a, b) => a.pct - b.pct)[0];
     const fluencyIssues = state.fluencyResults.flatMap((f) => f.issues || []);
     const payload = {
+      eventType: "exam_completed",
+      sessionId: state.sessionId || "",
       name: state.candidate.name,
       email: state.candidate.email,
       phone: state.candidate.phone,
