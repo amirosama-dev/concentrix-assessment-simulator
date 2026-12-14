@@ -59,6 +59,7 @@
   };
 
   const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+  const IS_MOBILE = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || "");
 
   function safeGet(k, fallback) {
     try {
@@ -220,19 +221,32 @@
 
   function checkBrowserCompatibility() {
     const ua = navigator.userAgent || "";
-    const isInApp = /(FBAN|FBAV|Instagram|WhatsApp|Line|Snapchat)/i.test(ua);
+    const isInApp = /(FBAN|FBAV|Instagram|WhatsApp|Line|Snapchat|BytedanceWebview|Musical_ly|TikTok)/i.test(ua);
     const box = $("browser-warning");
     if (!SpeechRec || isInApp) {
       box.style.display = "block";
       box.innerHTML = isInApp
-        ? "<b>Browser Required:</b> In-app browsers block microphone access. Open this link directly in <b>Chrome</b> or <b>Safari</b>."
+        ? "<b>Browser Required:</b> In-app browsers block microphone access. Tap the 3 dots (⋮) and choose <b>Open in Chrome</b> (Android) or <b>Open in Safari</b> (iPhone)."
         : "<b>Unsupported Browser:</b> Voice scoring requires <b>Google Chrome</b>, <b>Microsoft Edge</b>, or <b>Safari</b>.";
     } else {
       box.style.display = "none";
     }
   }
 
+  function releaseMicStream() {
+    if (state.micStream) {
+      try { state.micStream.getTracks().forEach((t) => t.stop()); } catch (_) {}
+      state.micStream = null;
+    }
+    if (state.audioCtx) {
+      try { state.audioCtx.close(); } catch (_) {}
+      state.audioCtx = null;
+      state.analyser = null;
+    }
+  }
+
   async function ensureMicStream() {
+    if (IS_MOBILE) return null; // Android/iOS OS locks mic exclusively if getUserMedia runs alongside SpeechRecognition!
     if (state.micStream && state.micStream.active) return state.micStream;
     const stream = await navigator.mediaDevices.getUserMedia({
       audio: {
@@ -251,6 +265,21 @@
       src.connect(state.analyser);
     }
     return stream;
+  }
+
+  function startMobileMeter(barId, getPulse) {
+    if (state.meterRaf) cancelAnimationFrame(state.meterRaf);
+    const bar = $(barId);
+    if (!bar) return;
+    let t = 0;
+    const tick = () => {
+      t += 0.12;
+      const base = getPulse ? getPulse() : 20;
+      const wave = Math.round(base + Math.sin(t) * 10);
+      bar.style.width = Math.min(96, Math.max(8, wave)) + "%";
+      state.meterRaf = requestAnimationFrame(tick);
+    };
+    state.meterRaf = requestAnimationFrame(tick);
   }
 
   function startVolumeMeter(barId, onFrame) {
@@ -285,6 +314,10 @@
     let totalFrames = 0;
     let voicedFrames = 0;
     let rec = null;
+    let restartTimer = null;
+    let lastError = "";
+    let mobilePulse = 22;
+    let lastSpeechMs = 0;
 
     function allFinals() {
       const keys = Object.keys(currentRunFinals).map(Number).sort((a, b) => a - b);
@@ -315,11 +348,17 @@
       if (!SpeechRec) return null;
       const r = new SpeechRec();
       r.lang = "en-US";
-      r.continuous = true;
+      r.continuous = !IS_MOBILE;
       r.interimResults = true;
-      r.maxAlternatives = 3;
+      r.maxAlternatives = IS_MOBILE ? 1 : 3;
+
+      r.onsoundstart = () => { mobilePulse = 48; lastSpeechMs = Date.now(); };
+      r.onspeechstart = () => { mobilePulse = 68; lastSpeechMs = Date.now(); };
+      r.onspeechend = () => { mobilePulse = 24; };
 
       r.onresult = (ev) => {
+        lastSpeechMs = Date.now();
+        mobilePulse = 78;
         let interim = "";
         for (let i = 0; i < ev.results.length; i++) {
           const res = ev.results[i];
@@ -346,9 +385,17 @@
       };
 
       r.onerror = (ev) => {
-        if (ev.error === "not-allowed" || ev.error === "service-not-allowed") {
+        const code = ev && ev.error ? ev.error : "";
+        if (code && code !== "no-speech" && code !== "aborted") {
+          lastError = code;
+        }
+        if (code === "not-allowed" || code === "service-not-allowed") {
           active = false;
-          showToast("Microphone permission blocked. Allow mic access in browser settings.");
+          showToast("Microphone permission blocked. Allow mic access in Chrome site settings.");
+        } else if (code === "audio-capture") {
+          showToast("Microphone busy — close other apps or Bluetooth audio and try again.");
+        } else if (code === "network") {
+          showToast("Speech service needs a stable internet connection.");
         }
       };
 
@@ -357,7 +404,14 @@
         keys.forEach((k) => committedSegments.push(currentRunFinals[k]));
         currentRunFinals = {};
         if (active) {
-          try { r.start(); } catch (_) {}
+          clearTimeout(restartTimer);
+          restartTimer = setTimeout(() => {
+            if (!active) return;
+            rec = spawnRec();
+            if (rec) {
+              try { rec.start(); } catch (_) {}
+            }
+          }, IS_MOBILE ? 140 : 60);
         }
       };
       return r;
@@ -365,7 +419,6 @@
 
     return {
       async start() {
-        await ensureMicStream();
         active = true;
         startTs = Date.now();
         committedSegments = [];
@@ -374,7 +427,31 @@
         confValues = [];
         totalFrames = 0;
         voicedFrames = 0;
+        lastError = "";
+        mobilePulse = 24;
+        lastSpeechMs = 0;
 
+        if (IS_MOBILE) {
+          // Crucial on Android Chrome: NEVER hold getUserMedia open alongside SpeechRecognition,
+          // and invoke rec.start() synchronously inside the user gesture!
+          releaseMicStream();
+          rec = spawnRec();
+          if (rec) {
+            try { rec.start(); } catch (err) { lastError = String(err && err.name || "start-failed"); }
+          }
+          if (meterBarId) {
+            startMobileMeter(meterBarId, () => {
+              const speakingNow = Date.now() - lastSpeechMs < 900;
+              totalFrames++;
+              if (speakingNow) voicedFrames++;
+              return speakingNow ? mobilePulse : 22;
+            });
+          }
+          return;
+        }
+
+        await ensureMicStream();
+        if (!active) return;
         if (meterBarId) {
           startVolumeMeter(meterBarId, (rms) => {
             totalFrames++;
@@ -388,21 +465,27 @@
       },
       async stopAndFlush() {
         active = false;
+        clearTimeout(restartTimer);
         if (state.meterRaf) {
           cancelAnimationFrame(state.meterRaf);
           state.meterRaf = null;
         }
+        if (meterBarId && $(meterBarId)) {
+          $(meterBarId).style.width = "4%";
+        }
         if (rec) {
           try { rec.stop(); } catch (_) {}
         }
-        await new Promise((resolve) => setTimeout(resolve, 750));
+        await new Promise((resolve) => setTimeout(resolve, IS_MOBILE ? 600 : 750));
         const durationSec = Math.max(0.5, (Date.now() - startTs) / 1000);
         const transcript = buildBestTranscript();
         const avgConfidence = confValues.length
           ? confValues.reduce((a, b) => a + b, 0) / confValues.length
           : 0.87;
-        const voicedRatio = totalFrames > 0 ? voicedFrames / totalFrames : 0.6;
-        return { transcript, avgConfidence, durationSec, voicedRatio };
+        const voicedRatio = IS_MOBILE
+          ? (transcript.trim() ? Math.max(0.55, totalFrames > 0 ? voicedFrames / totalFrames : 0.65) : 0.1)
+          : (totalFrames > 0 ? voicedFrames / totalFrames : 0.6);
+        return { transcript, avgConfidence, durationSec, voicedRatio, lastError };
       },
       isActive() { return active; },
     };
@@ -490,23 +573,31 @@
       showToast("Open this page in Chrome, Edge, or Safari for voice evaluation.");
       return;
     }
+    stopItemTimersAndAudio();
     $("btn-test-mic").style.display = "none";
     $("btn-stop-mic-test").style.display = "inline-flex";
     const out = $("mic-test-output");
     out.style.display = "block";
-    out.textContent = "Listening...";
+    out.textContent = "Listening... speak now";
 
     try {
       micTestSession = createVoiceSession({
         targetText: "Hello my name is ready to start the English assessment",
         meterBarId: "mic-test-meter",
         onLiveUpdate: (txt) => {
-          out.innerHTML = `<b>Heard:</b> "${escapeHtml(txt)}"`;
+          const ok = window.SpeechGrader.tokenize(txt).length >= 2;
+          if (ok) {
+            state.micCalibrated = true;
+            $("btn-begin-exam").disabled = false;
+          }
+          out.innerHTML = ok
+            ? `✅ <b>Microphone ready!</b> Heard: <i>"${escapeHtml(txt)}"</i>`
+            : `<b>Heard:</b> "${escapeHtml(txt)}"`;
         },
       });
       await micTestSession.start();
       clearTimeout(micTestTimeout);
-      micTestTimeout = setTimeout(() => finishMicTest(), 7000);
+      micTestTimeout = setTimeout(() => finishMicTest(), 10000);
     } catch (_) {
       $("btn-test-mic").style.display = "inline-flex";
       $("btn-stop-mic-test").style.display = "none";
@@ -529,12 +620,18 @@
 
     const out = $("mic-test-output");
     const words = window.SpeechGrader.tokenize(res.transcript);
-    if (words.length >= 3) {
+    if (words.length >= 2) {
       state.micCalibrated = true;
       $("btn-begin-exam").disabled = false;
       out.innerHTML = `✅ <b>Microphone ready.</b> Captured: <i>"${escapeHtml(res.transcript)}"</i>`;
+    } else if (res.lastError === "not-allowed" || res.lastError === "service-not-allowed") {
+      out.innerHTML = `⚠️ <b>Microphone permission blocked.</b> Tap the lock/settings icon next to the URL, allow Microphone, and reload.`;
+    } else if (res.lastError === "audio-capture") {
+      out.innerHTML = `⚠️ <b>Microphone is busy in another app or Bluetooth device.</b> Close background apps, switch off Bluetooth, and tap Start Mic Test again.`;
+    } else if (res.lastError === "network") {
+      out.innerHTML = `⚠️ <b>Voice recognition needs a stable internet connection.</b> Check Wi-Fi/data and try again.`;
     } else {
-      out.innerHTML = `⚠️ <b>No clear speech detected.</b> Speak closer to your microphone and try again.`;
+      out.innerHTML = `⚠️ <b>No clear speech detected.</b> Speak clearly into your phone mic in <b>Google Chrome</b> (if using WhatsApp/FB browser, tap ⋮ → Open in Chrome).`;
     }
   }
 
