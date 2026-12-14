@@ -9,7 +9,9 @@
   const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwh_DKtkw5Hi8ngRBL4ZDx6wEkUO3nrKK9sMpAIUKxkxN7LTkRNq1SdMV6PVfnJyvZ2/exec";
   const PUBLIC_SIMULATOR_URL = "https://amirosama-dev.github.io/concentrix-assessment-simulator/";
   const VIP_STORAGE_KEY = "amir_vip_unlocked_v1";
-  const VALID_VIP_HASHES = new Set(["v1_056baa5b", "v1_d8aa11b2"]);
+  const GROUP_PROMO_HASH = "v1_056baa5b";
+  const GROUP_PROMO_EXPIRES_MS = Date.parse("2026-12-15T00:00:00+02:00");
+  const PAID_VIP_HASHES = new Set(["v1_d8aa11b2"]);
 
   function hashVipCode(raw) {
     const clean = String(raw || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
@@ -24,16 +26,30 @@
   }
   function isVipUnlocked() {
     if (window.location.search.indexOf("preview=free") !== -1) return false;
-    return safeGet(VIP_STORAGE_KEY, false) === true;
+    const v = safeGet(VIP_STORAGE_KEY, null);
+    if (v && typeof v === "object") {
+      if (v.tier === "paid") return true;
+      if (v.tier === "promo") return Date.now() < (v.expiresAt || GROUP_PROMO_EXPIRES_MS);
+    }
+    if (v === true) return Date.now() < GROUP_PROMO_EXPIRES_MS;
+    return false;
   }
   function tryUnlockVipCode(raw) {
     const h = hashVipCode(raw);
-    if (VALID_VIP_HASHES.has(h)) {
-      safeSet(VIP_STORAGE_KEY, true);
+    if (PAID_VIP_HASHES.has(h)) {
+      safeSet(VIP_STORAGE_KEY, { tier: "paid" });
       updateVipUi();
-      return true;
+      return "ok";
     }
-    return false;
+    if (h === GROUP_PROMO_HASH) {
+      if (Date.now() < GROUP_PROMO_EXPIRES_MS) {
+        safeSet(VIP_STORAGE_KEY, { tier: "promo", expiresAt: GROUP_PROMO_EXPIRES_MS });
+        updateVipUi();
+        return "ok";
+      }
+      return "expired";
+    }
+    return "invalid";
   }
 
   const WEIGHTS = {
@@ -415,8 +431,11 @@
     }
     const vipInput = $("vip-code-input");
     if (!isVipUnlocked() && vipInput && vipInput.value.trim()) {
-      if (!tryUnlockVipCode(vipInput.value.trim())) {
-        showToast("Invalid VIP code. Leave blank to continue with Free Form A.");
+      const codeStatus = tryUnlockVipCode(vipInput.value.trim());
+      if (codeStatus !== "ok") {
+        showToast(codeStatus === "expired"
+          ? "This group promo code expired at 12:00 AM. Unlock Form B & C for 99 EGP or leave blank for Free Form A."
+          : "Invalid VIP code. Leave blank to continue with Free Form A.");
         return;
       }
       vipInput.value = "";
@@ -435,9 +454,13 @@
     const inp = $("vip-code-input");
     const val = (inp && inp.value || "").trim();
     if (!val) { showToast("Enter your VIP Access Code first."); return; }
-    if (tryUnlockVipCode(val)) {
+    const status = tryUnlockVipCode(val);
+    if (status === "ok") {
       inp.value = "";
       showToast("VIP Unlocked! Forms A, B & C are now open.");
+    } else if (status === "expired") {
+      showToast("This limited-time group code expired at 12:00 AM. Unlock Form B & C for 99 EGP!");
+      openVipModal("buy");
     } else {
       showToast("Invalid VIP code. Check the code in Amir's WhatsApp Group.");
     }
@@ -1501,12 +1524,15 @@
   $("btn-vip-modal-submit").addEventListener("click", () => {
     const inp = $("vip-modal-input");
     const err = $("vip-modal-error");
-    if (tryUnlockVipCode(inp ? inp.value : "")) {
+    const status = tryUnlockVipCode(inp ? inp.value : "");
+    if (status === "ok") {
       closeVipModal();
       showToast("VIP Unlocked! Forms A, B & C are now open.");
       if (state.finalReport) launchNextForm();
     } else if (err) {
-      err.textContent = "Invalid VIP Access Code. Please check your code or contact 01158169323.";
+      err.textContent = status === "expired"
+        ? "This limited-time group code expired at 12:00 AM. Switch to 'Unlock for 99 EGP' to get permanent VIP access!"
+        : "Invalid VIP Access Code. Please check your code or contact 01158169323.";
       err.style.display = "block";
     }
   });
