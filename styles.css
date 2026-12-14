@@ -764,6 +764,55 @@ h4 { margin: 0 0 6px; font-size: 1rem; color: #fff; }
 .support-strip a { color: #fde68a; text-decoration: none; }
 .btn-sm { padding: 7px 11px; font-size: 0.78rem; }
 
+/* ---------- VIP BLURRED DIAGNOSTIC AUDIT GATE ---------- */
+.diag-lock-wrap {
+  position: relative;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1px solid rgba(245, 196, 81, 0.35);
+  background: #09090d;
+  min-height: 360px;
+}
+.diag-blur-preview {
+  padding: 18px;
+  filter: blur(7px);
+  opacity: 0.42;
+  user-select: none;
+  pointer-events: none;
+}
+.diag-lock-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  background: radial-gradient(circle at 50% 35%, rgba(11, 11, 15, 0.72), rgba(5, 5, 7, 0.92));
+}
+.diag-lock-card {
+  width: 100%;
+  max-width: 540px;
+  background: linear-gradient(155deg, #13131b 0%, #09090d 100%);
+  border: 1.5px solid rgba(245, 196, 81, 0.5);
+  border-radius: 16px;
+  padding: 20px;
+  text-align: center;
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.75);
+}
+.lock-perks-mini {
+  text-align: left;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.83rem;
+  color: #e4e4e7;
+}
+.lock-perks-mini div { line-height: 1.45; }
+
 @media (max-width: 780px) {
   .checkout-grid { grid-template-columns: minmax(0, 1fr); gap: 14px; }
   .vip-modal.checkout-shell { padding: 14px 12px 36px; }
@@ -772,4 +821,8 @@ h4 { margin: 0 0 6px; font-size: 1rem; color: #fff; }
   .price-new { font-size: 1.7rem; }
   .transfer-num { font-size: 1.05rem; letter-spacing: 0.6px; }
   .checkout-topbar { flex-wrap: wrap; }
+  .diag-lock-wrap { min-height: 430px; }
+  .diag-lock-overlay { position: relative; padding: 14px; }
+  .diag-blur-preview { position: absolute; inset: 0; }
+  .diag-lock-card { padding: 16px; }
 }

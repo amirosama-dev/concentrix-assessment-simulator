@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Concentrix English Assessment Simulator | Amir Interview Podcast</title>
-  <link rel="stylesheet" href="styles.css?v=20261214v9" />
+  <link rel="stylesheet" href="styles.css?v=20261214v10" />
 </head>
 <body>
   <div class="app-shell">
@@ -205,28 +205,77 @@
         <button type="button" class="btn btn-secondary" id="btn-print-report">🖨️ Print / Save PDF</button>
       </div>
 
-      <div class="card-panel" style="margin-top:18px;">
-        <h3 style="margin-top:0;">Detailed Review</h3>
+      <div class="card-panel" id="res-detailed-panel" style="margin-top:18px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
+          <h3 style="margin:0;">Detailed Error Audit &amp; Correct Answers</h3>
+          <span id="res-audit-badge" class="pill" style="font-size:0.74rem; padding:4px 10px;">VIP FULL AUDIT</span>
+        </div>
 
-        <details class="diag-group" open>
-          <summary>Section 6: Spoken Fluency</summary>
-          <div id="diag-fluency" class="diag-body"></div>
-        </details>
+        <div id="diag-locked-gate" class="diag-lock-wrap" style="display:none;">
+          <div class="diag-blur-preview" aria-hidden="true">
+            <div class="audit-row">
+              <div><b>#1. Read Aloud Word Audit</b> — <span class="w-ok">Unfortunately</span> <span class="w-miss">unable</span> <span class="w-ok">to</span> <span class="w-close">locate</span> <span class="w-ok">your</span> <span class="w-miss">booking</span> <span class="w-ok">reference</span></div>
+              <div class="heard-line">Captured: "Unfortunately we are able to look at your..."</div>
+            </div>
+            <div class="audit-row">
+              <div><span class="pill">Grammar</span> <b>Choose the grammatically correct sentence:</b></div>
+              <div style="color:#fda4af; margin-top:4px;">Your answer: Most of the milk are going bad.</div>
+              <div style="color:#6ee7b7;">Correct answer: Most of the milk has gone bad.</div>
+            </div>
+            <div class="audit-row">
+              <div><span class="pill">Vocabulary</span> <b>Choose the closest ANTONYM for: UNANIMOUS</b></div>
+              <div style="color:#fda4af; margin-top:4px;">Your answer: Agreed</div>
+              <div style="color:#6ee7b7;">Correct answer: Split</div>
+            </div>
+            <div class="audit-row">
+              <div><b>Spoken Fluency — Task 1 &amp; Task 2 Diagnostic Notes</b></div>
+              <div class="heard-line">Flow 78% • Clarity 74% • Vocab 70% • Grammar 68% • Detected 4 recurring slips...</div>
+            </div>
+          </div>
 
-        <details class="diag-group">
-          <summary>Section 1: Read Aloud</summary>
-          <div id="diag-read" class="diag-body"></div>
-        </details>
+          <div class="diag-lock-overlay">
+            <div class="diag-lock-card">
+              <div class="price-badge">🔒 VIP DIAGNOSTIC REPORT LOCKED</div>
+              <h3 id="diag-lock-headline" style="margin:6px 0 8px; font-size:1.18rem; color:#fff;">
+                Unlock Your Exact Mistakes &amp; Correct Answers
+              </h3>
+              <p class="muted" style="margin:0 0 12px; font-size:0.86rem; line-height:1.55;">
+                Your CEFR level and section scores above are 100% free. Unlock the <b>All-Access VIP Pack (99 EGP — 50% OFF)</b> to reveal every mistake you made before your real exam:
+              </p>
+              <div class="lock-perks-mini">
+                <div>✓ Word-by-word pronunciation errors (red / yellow / green)</div>
+                <div>✓ Every missed Listening, Grammar &amp; Vocab question + <b>Correct Answer</b></div>
+                <div>✓ Full Spoken Fluency notes + <b>Downloadable PDF Report</b></div>
+                <div>✓ Unlocks <b>Form B &amp; Form C</b> on both Concentrix &amp; TP HelloAI (Lifetime)</div>
+              </div>
+              <button type="button" class="btn btn-gold-cta btn-lg" id="btn-unlock-audit-cta" style="width:100%; margin-top:14px; white-space:normal;">
+                🔓 Unlock My Mistakes + Answers + Forms B &amp; C (99 EGP / Code) →
+              </button>
+            </div>
+          </div>
+        </div>
 
-        <details class="diag-group">
-          <summary>Section 2: Listen &amp; Repeat</summary>
-          <div id="diag-lr" class="diag-body"></div>
-        </details>
+        <div id="diag-unlocked-wrap">
+          <details class="diag-group" open>
+            <summary>Section 6: Spoken Fluency</summary>
+            <div id="diag-fluency" class="diag-body"></div>
+          </details>
 
-        <details class="diag-group">
-          <summary>Sections 3–5: Listening, Grammar &amp; Vocabulary (Missed Items)</summary>
-          <div id="diag-mcq" class="diag-body"></div>
-        </details>
+          <details class="diag-group">
+            <summary>Section 1: Read Aloud</summary>
+            <div id="diag-read" class="diag-body"></div>
+          </details>
+
+          <details class="diag-group">
+            <summary>Section 2: Listen &amp; Repeat</summary>
+            <div id="diag-lr" class="diag-body"></div>
+          </details>
+
+          <details class="diag-group">
+            <summary>Sections 3–5: Listening, Grammar &amp; Vocabulary (Missed Items)</summary>
+            <div id="diag-mcq" class="diag-body"></div>
+          </details>
+        </div>
       </div>
     </section>
   </div>
@@ -355,6 +404,6 @@
 
   <script src="data.js?v=20261213v3"></script>
   <script src="speech-grader.js?v=20261213v3"></script>
-  <script src="app.js?v=20261214v8"></script>
+  <script src="app.js?v=20261214v10"></script>
 </body>
 </html>
