@@ -27,11 +27,8 @@
   function isVipUnlocked() {
     if (window.location.search.indexOf("preview=free") !== -1) return false;
     const v = safeGet(VIP_STORAGE_KEY, null);
-    if (v && typeof v === "object") {
-      if (v.tier === "paid") return true;
-      if (v.tier === "promo") return Date.now() < (v.expiresAt || GROUP_PROMO_EXPIRES_MS);
-    }
-    if (v === true) return Date.now() < GROUP_PROMO_EXPIRES_MS;
+    if (v === true) return true;
+    if (v && typeof v === "object" && (v.tier === "paid" || v.tier === "promo")) return true;
     return false;
   }
   function tryUnlockVipCode(raw) {
@@ -43,7 +40,7 @@
     }
     if (h === GROUP_PROMO_HASH) {
       if (Date.now() < GROUP_PROMO_EXPIRES_MS) {
-        safeSet(VIP_STORAGE_KEY, { tier: "promo", expiresAt: GROUP_PROMO_EXPIRES_MS });
+        safeSet(VIP_STORAGE_KEY, { tier: "promo", activatedAt: Date.now() });
         updateVipUi();
         return "ok";
       }
