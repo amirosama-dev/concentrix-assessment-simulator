@@ -439,7 +439,7 @@
       inp.value = "";
       showToast("VIP Unlocked! Forms A, B & C are now open.");
     } else {
-      showToast("Invalid VIP code. Check the code in Amir's Telegram Group.");
+      showToast("Invalid VIP code. Check the code in Amir's WhatsApp Group.");
     }
   });
 
