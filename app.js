@@ -221,13 +221,30 @@
 
   function checkBrowserCompatibility() {
     const ua = navigator.userAgent || "";
-    const isInApp = /(FBAN|FBAV|Instagram|WhatsApp|Line|Snapchat|BytedanceWebview|Musical_ly|TikTok)/i.test(ua);
+    const isAndroid = /Android/i.test(ua);
+    const isIOS = /iPhone|iPad|iPod/i.test(ua);
+    const isInApp = /(FBAN|FBAV|Instagram|WhatsApp|Line|Snapchat|BytedanceWebview|Musical_ly|TikTok|\bwv\b)/i.test(ua);
+    const isAltAndroid = isAndroid && /(SamsungBrowser|OPR|Opera|Firefox|UCBrowser|MiuiBrowser|DuckDuckGo|YaBrowser)/i.test(ua);
     const box = $("browser-warning");
-    if (!SpeechRec || isInApp) {
+    if (!box) return;
+
+    if (isAndroid && (isInApp || isAltAndroid || !SpeechRec)) {
+      const stripped = window.location.href.replace(/^https?:\/\//i, "");
+      const intentUrl = `intent://${stripped}#Intent;scheme=https;package=com.android.chrome;end`;
       box.style.display = "block";
-      box.innerHTML = isInApp
-        ? "<b>Browser Required:</b> In-app browsers block microphone access. Tap the 3 dots (⋮) and choose <b>Open in Chrome</b> (Android) or <b>Open in Safari</b> (iPhone)."
-        : "<b>Unsupported Browser:</b> Voice scoring requires <b>Google Chrome</b>, <b>Microsoft Edge</b>, or <b>Safari</b>.";
+      box.innerHTML =
+        `<div style="font-weight:800; margin-bottom:6px;">Google Chrome Required for Accurate Voice Scoring</div>` +
+        `<div style="margin-bottom:10px; font-size:0.86rem;">In-app or alternative Android browsers often block microphone recognition. Tap below to switch directly to Google Chrome:</div>` +
+        `<a href="${intentUrl}" class="btn btn-gold-cta" style="width:100%; text-decoration:none; padding:11px 14px; display:inline-flex; justify-content:center;">🚀 Open in Google Chrome (1 Tap) →</a>` +
+        `<div style="margin-top:8px; font-size:0.78rem; opacity:0.82;">If the button does not switch automatically, tap the top-corner menu (⋮) → <b>Open in Chrome</b>.</div>`;
+    } else if (isIOS && (isInApp || !SpeechRec)) {
+      box.style.display = "block";
+      box.innerHTML =
+        `<b>Safari Required on iPhone:</b> In-app browsers block microphone access. Tap the <b>⋯</b> or <b>Safari compass</b> icon at the corner and select <b>Open in Safari</b>.`;
+    } else if (!SpeechRec) {
+      box.style.display = "block";
+      box.innerHTML =
+        `<b>Unsupported Browser:</b> Voice scoring requires <b>Google Chrome</b>, <b>Microsoft Edge</b>, or <b>Safari</b>. Copy this link and open it in Chrome.`;
     } else {
       box.style.display = "none";
     }
