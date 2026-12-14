@@ -1342,8 +1342,15 @@
     if ($("vip-modal-error")) $("vip-modal-error").style.display = "none";
     if ($("vip-buy-error")) $("vip-buy-error").style.display = "none";
     if ($("vip-modal-input")) $("vip-modal-input").value = "";
+    if ($("vip-upload-step")) $("vip-upload-step").style.display = "block";
+    if ($("vip-review-box")) $("vip-review-box").style.display = "none";
+    const bn = $("vip-buyer-name");
+    const bp = $("vip-buyer-phone");
+    if (bn && !bn.value.trim()) bn.value = state.candidate.name || ($("cand-name") && $("cand-name").value.trim()) || "";
+    if (bp && !bp.value.trim()) bp.value = state.candidate.phone || ($("cand-phone") && $("cand-phone").value.trim()) || "";
     setVipModalTab(defaultTab || "buy");
     bg.classList.add("open");
+    bg.scrollTop = 0;
   }
   function closeVipModal() {
     const bg = $("vip-modal-bg");
@@ -1471,23 +1478,31 @@
 
   $("btn-submit-receipt").addEventListener("click", async () => {
     const err = $("vip-buy-error");
-    if (!selectedReceiptFile) {
-      if (err) {
-        err.textContent = "Please upload your payment transfer screenshot first.";
-        err.style.display = "block";
-      }
+    if (err) err.style.display = "none";
+    const candName = (($("vip-buyer-name") && $("vip-buyer-name").value) || state.candidate.name || "").trim();
+    const candPhone = (($("vip-buyer-phone") && $("vip-buyer-phone").value) || state.candidate.phone || "").trim();
+    const candEmail = (state.candidate.email || ($("cand-email") && $("cand-email").value) || "").trim() || "whatsapp@vip";
+    const cleanDigits = candPhone.replace(/\D/g, "");
+
+    if (candName.length < 2) {
+      if (err) { err.textContent = "Please enter your full name so we can verify your transfer."; err.style.display = "block"; }
       return;
     }
-    const candName = state.candidate.name || ($("cand-name") && $("cand-name").value.trim()) || "VIP Buyer";
-    const candEmail = state.candidate.email || ($("cand-email") && $("cand-email").value.trim()) || "pending@vip";
-    const candPhone = state.candidate.phone || ($("cand-phone") && $("cand-phone").value.trim()) || "Not entered";
+    if (cleanDigits.length < 10) {
+      if (err) { err.textContent = "Please enter a valid WhatsApp number (e.g. 010xxxxxxxx) so we can send your VIP code."; err.style.display = "block"; }
+      return;
+    }
+
+    const orderRef = "VIP-" + String(Date.now()).slice(-4);
+    const receiptName = selectedReceiptFile ? selectedReceiptFile.name : "Sending via WhatsApp";
     const waMsg = encodeURIComponent(
-      `Hello Amir, I just transferred 99 EGP (50% OFF) to unlock VIP Forms B & C.\nName: ${candName}\nEmail: ${candEmail}\nPhone: ${candPhone}\nSimulator: Concentrix\n(Attaching payment screenshot now)`
+      `Hello Amir! I transferred 99 EGP (50% OFF) for the VIP Assessment Pack.\nOrder ID: ${orderRef}\nName: ${candName}\nWhatsApp: ${candPhone}\nSimulator: Concentrix\n(Attaching payment screenshot now)`
     );
     $("btn-wa-fasttrack").href = `https://wa.me/201158169323?text=${waMsg}`;
+    if ($("vip-order-ref")) $("vip-order-ref").textContent = `Order ${orderRef} • WhatsApp: ${candPhone}`;
     $("vip-upload-step").style.display = "none";
     $("vip-review-box").style.display = "block";
-    showToast("Screenshot submitted! We will review it within minutes.");
+    showToast(`Order ${orderRef} registered! Tap WhatsApp to send your screenshot.`);
 
     try {
       await fetch(APPS_SCRIPT_URL, {
@@ -1498,25 +1513,29 @@
           name: candName,
           email: candEmail,
           phone: candPhone,
-          goal: "VIP PAYMENT PENDING — 99 EGP (Concentrix)",
+          goal: `VIP PAYMENT PENDING — 99 EGP (Concentrix • ${orderRef})`,
           cefr: "VIP",
           cefrTitle: "Pending Receipt Review",
           totalScore: 99,
           grammarScore: "99 EGP (Was 200)",
           listeningScore: "InstaPay / Cash 01158169323",
-          vocabScore: selectedReceiptFile.name,
+          vocabScore: receiptName,
           writingScore: "Awaiting Activation",
-          weakestSkill: "Send VIP Code",
+          weakestSkill: `Send VIP Code to ${candPhone}`,
           focusWarnings: 0,
           pasteAttempts: 0,
           writingIssues: [],
-          roadmap: "VIP screenshot submitted on Concentrix Simulator",
+          roadmap: `VIP checkout submitted on Concentrix Simulator (${orderRef})`,
           w1Text: "",
           w2Text: "",
         }),
       });
     } catch (_) {}
   });
+
+  if ($("btn-review-enter-code")) {
+    $("btn-review-enter-code").addEventListener("click", () => setVipModalTab("code"));
+  }
 
   $("btn-vip-modal-submit").addEventListener("click", () => {
     const inp = $("vip-modal-input");

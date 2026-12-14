@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Concentrix English Assessment Simulator | Amir Interview Podcast</title>
-  <link rel="stylesheet" href="styles.css?v=20261213v3" />
+  <link rel="stylesheet" href="styles.css?v=20261214v8" />
 </head>
 <body>
   <div class="app-shell">
@@ -231,84 +231,121 @@
     </section>
   </div>
 
-  <div id="vip-modal-bg" class="vip-modal-bg">
-    <div class="vip-modal">
-      <div class="vip-modal-top">
-        <div class="eyebrow">VIP FULL ACCESS • FORMS A, B &amp; C</div>
-        <button type="button" class="vip-x-btn" id="btn-vip-modal-x" aria-label="Close">✕</button>
-      </div>
-      <h3 style="margin:6px 0 4px;">Unlock Form B &amp; Form C Across Both Simulators</h3>
-      <p class="muted" style="margin-bottom:12px; font-size:0.86rem;">
-        One VIP Access Code unlocks all 3 versions on both the Concentrix-Style and TP-Style simulators.
-      </p>
-
-      <div class="vip-tabs">
-        <button type="button" class="vip-tab active" id="tab-vip-buy">💳 Get VIP Access (50% OFF)</button>
-        <button type="button" class="vip-tab" id="tab-vip-code">🔑 I Have a Code</button>
+  <div id="vip-modal-bg" class="vip-modal-bg checkout-overlay">
+    <div class="vip-modal checkout-shell">
+      <div class="checkout-topbar">
+        <button type="button" class="checkout-back-btn" id="btn-vip-modal-x">← Back to Simulator</button>
+        <div class="checkout-secure-pill">🔒 Official VIP Activation</div>
       </div>
 
-      <!-- TAB 1: PRICING + INSTAPAY / CASH + SCREENSHOT UPLOAD -->
-      <div id="panel-vip-buy">
-        <div class="price-box">
+      <div class="checkout-grid">
+        <!-- LEFT COLUMN: VALUE & ORDER SUMMARY -->
+        <div class="checkout-summary-col">
           <div class="price-badge">LIMITED LAUNCH OFFER • 50% OFF</div>
-          <div class="price-row">
-            <span class="price-old">200 EGP</span>
-            <span class="price-new">99 EGP</span>
-            <span class="price-note">One-Time • Lifetime Access</span>
-          </div>
-        </div>
-
-        <div class="transfer-box">
-          <div class="transfer-step"><b>Step 1:</b> Transfer <b>99 EGP</b> via <b>InstaPay</b> or <b>Mobile Cash Wallet</b>:</div>
-          <div class="transfer-num-row">
-            <span class="transfer-num" id="vip-transfer-number">01158169323</span>
-            <button type="button" class="btn btn-secondary btn-sm" id="btn-copy-transfer">📋 Copy Number</button>
-          </div>
-        </div>
-
-        <div id="vip-upload-step" class="transfer-box" style="margin-top:10px;">
-          <div class="transfer-step"><b>Step 2:</b> Upload your transfer screenshot for fast verification:</div>
-          <label class="upload-drop" for="vip-receipt-file">
-            <input type="file" id="vip-receipt-file" accept="image/*" style="display:none;" />
-            <span id="vip-file-label">📸 Tap to select payment screenshot</span>
-          </label>
-          <img id="vip-receipt-preview" class="receipt-preview" style="display:none;" alt="Transfer receipt preview" />
-          <div id="vip-buy-error" class="vip-modal-err" style="display:none;"></div>
-          <button type="button" class="btn btn-primary" id="btn-submit-receipt" style="width:100%; margin-top:10px;">
-            📤 Submit Payment Screenshot →
-          </button>
-        </div>
-
-        <div id="vip-review-box" class="review-confirm-box" style="display:none;">
-          <div style="font-size:1.02rem; font-weight:800; color:#6ee7b7; margin-bottom:4px;">✅ Payment Screenshot Submitted!</div>
-          <p style="margin:0 0 10px; font-size:0.88rem; color:#e2e8f0; line-height:1.55;">
-            We will review your transfer and send your VIP Access Code within minutes.
+          <h2 class="checkout-title">All-Access VIP Assessment Pack</h2>
+          <p class="checkout-sub">
+            One code unlocks every hidden exam variation across both the Concentrix-Style and TP HelloAI-Style simulators.
           </p>
-          <a id="btn-wa-fasttrack" class="btn btn-success" href="https://wa.me/201158169323" target="_blank" rel="noopener" style="width:100%; text-decoration:none;">
-            💬 Send Screenshot on WhatsApp (Instant Review)
-          </a>
+
+          <div class="price-box">
+            <div class="price-row">
+              <span class="price-old">200 EGP</span>
+              <span class="price-new">99 EGP</span>
+            </div>
+            <div class="price-note">✓ One-Time Payment • Lifetime Device Access</div>
+          </div>
+
+          <div class="checkout-perks">
+            <div class="perk-row"><span class="perk-check">✓</span><span><b>6 Full Exam Versions:</b> Forms A, B &amp; C on both Concentrix &amp; TP HelloAI</span></div>
+            <div class="perk-row"><span class="perk-check">✓</span><span><b>Real-Time Voice &amp; WPM Grading:</b> Word accuracy, fluency &amp; 30+ WPM email check</span></div>
+            <div class="perk-row"><span class="perk-check">✓</span><span><b>Instant CEFR Report:</b> Detailed error audit + downloadable PDF + email report</span></div>
+            <div class="perk-row"><span class="perk-check">✓</span><span><b>Unlimited Retakes:</b> Practice until you hit B2/C1 — zero monthly fees</span></div>
+          </div>
+
+          <div class="checkout-trust">
+            <div>⚡ <b>2–5 Min Activation:</b> Fast manual verification on WhatsApp</div>
+            <div>📞 <b>Direct Support:</b> Amir Osama — <a href="https://wa.me/201158169323" target="_blank" rel="noopener">01158169323</a></div>
+          </div>
         </div>
 
-        <div class="support-strip">
-          For any issues, questions, or fast activation — WhatsApp / Support:
-          <a href="https://wa.me/201158169323" target="_blank" rel="noopener"><b>01158169323</b></a>
-        </div>
-      </div>
+        <!-- RIGHT COLUMN: 2-TAB INTERACTIVE PAYMENT & CODE ACTIVATION -->
+        <div class="checkout-action-col">
+          <div class="vip-tabs">
+            <button type="button" class="vip-tab active" id="tab-vip-buy">💳 Pay 99 EGP</button>
+            <button type="button" class="vip-tab" id="tab-vip-code">🔑 I Have a Code</button>
+          </div>
 
-      <!-- TAB 2: ENTER VIP ACCESS CODE -->
-      <div id="panel-vip-code" style="display:none;">
-        <p class="muted" style="margin-bottom:10px; font-size:0.88rem;">
-          Already received your VIP code from Amir's WhatsApp Group or after payment? Enter it below to unlock Form B and Form C immediately.
-        </p>
-        <input id="vip-modal-input" type="text" class="vip-modal-input" placeholder="Enter VIP Access Code" autocomplete="off" />
-        <div id="vip-modal-error" class="vip-modal-err" style="display:none;"></div>
-        <div class="btn-row space-between" style="margin-top:14px;">
-          <button type="button" class="btn btn-ghost" id="btn-vip-modal-close">Cancel</button>
-          <button type="button" class="btn btn-primary" id="btn-vip-modal-submit">Unlock Forms B &amp; C →</button>
-        </div>
-        <div class="support-strip">
-          Need help with your code? Contact WhatsApp / Support:
-          <a href="https://wa.me/201158169323" target="_blank" rel="noopener"><b>01158169323</b></a>
+          <!-- TAB 1: INSTAPAY / CASH CHECKOUT -->
+          <div id="panel-vip-buy">
+            <div class="transfer-box">
+              <div class="step-pill">STEP 1 OF 2 • SEND TRANSFER</div>
+              <div class="transfer-step">Transfer <b>99 EGP</b> via <b>InstaPay</b> or <b>Mobile Cash Wallet</b> (Vodafone / Etisalat / Orange Cash):</div>
+              <div class="account-meta">Account Name: <b>Amir Osama</b></div>
+              <div class="transfer-num-row">
+                <span class="transfer-num" id="vip-transfer-number">01158169323</span>
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-copy-transfer">📋 Copy</button>
+              </div>
+            </div>
+
+            <div id="vip-upload-step" class="transfer-box" style="margin-top:12px;">
+              <div class="step-pill">STEP 2 OF 2 • WHERE SHOULD WE SEND YOUR VIP CODE?</div>
+              <div class="checkout-field">
+                <label for="vip-buyer-name">Your Full Name <span class="req">*</span></label>
+                <input id="vip-buyer-name" type="text" class="checkout-input" placeholder="e.g. Mohamed Ahmed" autocomplete="name" />
+              </div>
+              <div class="checkout-field">
+                <label for="vip-buyer-phone">Your WhatsApp Number <span class="req">*</span></label>
+                <input id="vip-buyer-phone" type="tel" class="checkout-input" placeholder="e.g. 010xxxxxxxx (code sent here)" autocomplete="tel" />
+              </div>
+              <div class="checkout-field" style="margin-bottom:4px;">
+                <label>Payment Screenshot <span style="color:#94a3b8; font-weight:500;">(recommended)</span></label>
+                <label class="upload-drop" for="vip-receipt-file">
+                  <input type="file" id="vip-receipt-file" accept="image/*" style="display:none;" />
+                  <span id="vip-file-label">📸 Tap to attach transfer screenshot</span>
+                </label>
+                <img id="vip-receipt-preview" class="receipt-preview" style="display:none;" alt="Transfer receipt preview" />
+              </div>
+              <div id="vip-buy-error" class="vip-modal-err" style="display:none;"></div>
+              <button type="button" class="btn btn-gold-cta" id="btn-submit-receipt" style="width:100%; margin-top:12px; padding:13px 16px; font-size:0.95rem;">
+                ✅ Confirm Order &amp; Send on WhatsApp →
+              </button>
+            </div>
+
+            <div id="vip-review-box" class="review-confirm-box" style="display:none;">
+              <div class="review-check-badge">✓ ORDER REGISTERED</div>
+              <div style="font-size:1.05rem; font-weight:900; color:#fff; margin:6px 0 4px;">Final Step: Send Your Screenshot on WhatsApp</div>
+              <div id="vip-order-ref" class="order-ref-line"></div>
+              <p style="margin:6px 0 12px; font-size:0.86rem; color:#d4d4d8; line-height:1.55;">
+                Tap the button below to send your transfer screenshot directly to <b>Amir Osama (01158169323)</b>. Your permanent VIP code will be replied to your WhatsApp within <b>2–5 minutes</b>.
+              </p>
+              <a id="btn-wa-fasttrack" class="btn btn-success" href="https://wa.me/201158169323" target="_blank" rel="noopener" style="width:100%; text-decoration:none; padding:13px 16px; font-size:0.95rem;">
+                💬 Open WhatsApp &amp; Send Screenshot Now →
+              </a>
+              <button type="button" class="btn btn-ghost" id="btn-review-enter-code" style="width:100%; margin-top:8px;">
+                🔑 Already received your code? Enter VIP Code
+              </button>
+            </div>
+          </div>
+
+          <!-- TAB 2: ENTER VIP ACCESS CODE -->
+          <div id="panel-vip-code" style="display:none;">
+            <div class="transfer-box">
+              <div class="step-pill">INSTANT VIP ACTIVATION</div>
+              <p class="muted" style="margin-bottom:12px; font-size:0.88rem; line-height:1.55;">
+                Already received your VIP code from Amir's WhatsApp Group or after payment? Enter it below to unlock <b>Form B &amp; Form C</b> permanently on both simulators.
+              </p>
+              <input id="vip-modal-input" type="text" class="vip-modal-input" placeholder="Enter VIP Access Code" autocomplete="off" />
+              <div id="vip-modal-error" class="vip-modal-err" style="display:none;"></div>
+              <div class="btn-row space-between" style="margin-top:14px;">
+                <button type="button" class="btn btn-ghost" id="btn-vip-modal-close">Cancel</button>
+                <button type="button" class="btn btn-gold-cta" id="btn-vip-modal-submit" style="padding:11px 18px;">🔓 Unlock Forms B &amp; C →</button>
+              </div>
+            </div>
+            <div class="support-strip">
+              Need help activating your code? WhatsApp Support:
+              <a href="https://wa.me/201158169323" target="_blank" rel="noopener"><b>01158169323</b></a>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -318,6 +355,6 @@
 
   <script src="data.js?v=20261213v3"></script>
   <script src="speech-grader.js?v=20261213v3"></script>
-  <script src="app.js?v=20261214v7"></script>
+  <script src="app.js?v=20261214v8"></script>
 </body>
 </html>
