@@ -1358,30 +1358,116 @@
     `).join("");
 
     const vip = isVipUnlocked();
+    const freeSampleBox = $("diag-free-sample");
     const auditGate = $("diag-locked-gate");
     const auditWrap = $("diag-unlocked-wrap");
     const auditBadge = $("res-audit-badge");
     const printBtn = $("btn-print-report");
 
     if (!vip) {
-      const voiceSlips =
-        state.readResults.filter((x) => x.score < 90).length +
-        state.lrResults.filter((x) => x.score < 90).length;
-      const totalIssues = r.missedMcqs.length + voiceSlips + state.fluencyResults.reduce((a, f) => a + (f.issues ? f.issues.length : 0), 0);
+      const readSlips = state.readResults.filter((x) => x.score < 90);
+      const lrSlips = state.lrResults.filter((x) => x.score < 90);
+      const fluencyWithIssues = state.fluencyResults.filter((f) => f.issues && f.issues.length > 0);
+      const totalIssues =
+        r.missedMcqs.length +
+        readSlips.length +
+        lrSlips.length +
+        fluencyWithIssues.reduce((a, f) => a + f.issues.length, 0);
+
+      // Build 1 Free Sample Mistake Teaser ("Try Before You Unlock") — real error + exact fix!
+      let sampleSec = "";
+      let sampleBodyHtml = "";
+      if (r.missedMcqs.length > 0) {
+        const m = r.missedMcqs[0];
+        sampleSec = m.sec;
+        sampleBodyHtml = `
+          <div class="sample-prompt">${escapeHtml(m.prompt)}</div>
+          <div class="sample-row-wrong"><b>❌ Your Answer:</b> ${escapeHtml(m.yours)}</div>
+          <div class="sample-row-right"><b>✅ Correct Answer:</b> ${escapeHtml(m.right)}</div>
+        `;
+      } else if (lrSlips.length > 0 || readSlips.length > 0) {
+        const pool = lrSlips.length > 0
+          ? lrSlips.map((x) => ({ sec: "Listen & Repeat", item: x }))
+          : readSlips.map((x) => ({ sec: "Read Aloud", item: x }));
+        pool.sort((a, b) => a.item.score - b.item.score);
+        const pick = pool[0];
+        const colored = (pick.item.wordReport || []).map((w) => {
+          const cls = w.status === "matched" ? "w-ok" : w.status === "close" ? "w-close" : "w-miss";
+          return `<span class="${cls}">${escapeHtml(w.word)}</span>`;
+        }).join(" ");
+        sampleSec = `${pick.sec} • ${pick.item.score}%`;
+        sampleBodyHtml = `
+          <div class="sample-prompt">${colored || escapeHtml(pick.item.target || "")}</div>
+          <div class="sample-row-wrong"><b>❌ What You Said:</b> "${escapeHtml(pick.item.rawTranscript || "(no clear speech captured)")}"</div>
+          <div class="sample-row-right"><b>✅ Exact Target Sentence:</b> "${escapeHtml(pick.item.target || "")}"</div>
+        `;
+      } else if (fluencyWithIssues.length > 0) {
+        const f = fluencyWithIssues[0];
+        sampleSec = `Spoken Fluency • ${f.score}%`;
+        sampleBodyHtml = `
+          <div class="sample-prompt">${escapeHtml(f.title)} (${f.wordCount} words • ${f.wpm} WPM)</div>
+          <div class="sample-row-wrong"><b>❌ Detected Issue:</b> ${escapeHtml(f.issues[0])}</div>
+          <div class="sample-row-right"><b>✅ How to Fix It:</b> Speak smoothly for 60–90s at 110–145 WPM with clear empathy, exact action steps, and a polite closing.</div>
+        `;
+      }
+
+      if (freeSampleBox) {
+        if (totalIssues > 0 && sampleBodyHtml) {
+          const badgeText = totalIssues > 1
+            ? `🎁 FREE SAMPLE • 1 OF ${totalIssues} MISTAKES UNLOCKED`
+            : "🎁 FREE SAMPLE • 1 MISTAKE UNLOCKED";
+          const hookTitle = totalIssues > 1
+            ? `⚠️ This is just <b>1 of ${totalIssues} mistakes</b> that lowered your score!`
+            : `⚠️ That was <b>1 mistake</b> on Form A — and 2 unseen exam forms are still locked!`;
+          const ctaText = totalIssues > 1
+            ? `🔓 Unlock All ${totalIssues} Mistakes + All 3 Forms (CNX & TP) — 99 EGP →`
+            : "🔓 Unlock Full Audit + All 3 Forms (CNX & TP) — 99 EGP →";
+          freeSampleBox.innerHTML = `
+            <div class="free-sample-top">
+              <span class="free-sample-badge">${badgeText}</span>
+              <span class="free-sample-sec">${escapeHtml(sampleSec)}</span>
+            </div>
+            <div class="free-sample-body">${sampleBodyHtml}</div>
+            <div class="free-sample-hook">
+              <div class="free-sample-hook-title">${hookTitle}</div>
+              <div class="free-sample-hook-sub">
+                Unlock your complete error breakdown + <b>all 3 Official Forms for both Concentrix &amp; TP HelloAI</b> — <b>99 EGP only</b> (50% OFF).
+              </div>
+              <button type="button" class="btn btn-gold-cta btn-lg" id="btn-sample-unlock-cta" style="width:100%; white-space:normal;">
+                ${ctaText}
+              </button>
+            </div>
+          `;
+          freeSampleBox.style.display = "block";
+          const sBtn = $("btn-sample-unlock-cta");
+          if (sBtn) sBtn.addEventListener("click", () => openVipModal("buy"));
+        } else {
+          freeSampleBox.style.display = "none";
+          freeSampleBox.innerHTML = "";
+        }
+      }
+
       if ($("diag-lock-headline")) {
-        $("diag-lock-headline").textContent = totalIssues > 0
-          ? `We Detected ${totalIssues} Exact Mistakes & Missed Items in Your Test`
-          : "Unlock Your Full Word-by-Word Audit & Correct Answers";
+        if (totalIssues > 1) {
+          const remainingErrs = totalIssues - 1;
+          $("diag-lock-headline").textContent =
+            `${remainingErrs} More Mistake${remainingErrs === 1 ? "" : "s"} & Your Full Word-by-Word Audit Are Locked`;
+        } else if (totalIssues === 1) {
+          $("diag-lock-headline").textContent = "Unlock Your Full Word-by-Word Audit + Form B & Form C";
+        } else {
+          $("diag-lock-headline").textContent = "Unlock Your Full Word-by-Word Audit & Forms B & C";
+        }
       }
       if (auditGate) auditGate.style.display = "block";
       if (auditWrap) auditWrap.style.display = "none";
-      if (auditBadge) { auditBadge.textContent = "🔒 VIP ONLY"; auditBadge.style.color = "#fde68a"; }
+      if (auditBadge) { auditBadge.textContent = totalIssues > 0 ? `🎁 1/${totalIssues} FREE • 🔒 VIP` : "🔒 VIP ONLY"; auditBadge.style.color = "#fde68a"; }
       if (printBtn) printBtn.textContent = "🔒 Save Full PDF (VIP)";
       $("diag-fluency").innerHTML = "";
       $("diag-read").innerHTML = "";
       $("diag-lr").innerHTML = "";
       $("diag-mcq").innerHTML = "";
     } else {
+      if (freeSampleBox) { freeSampleBox.style.display = "none"; freeSampleBox.innerHTML = ""; }
       if (auditGate) auditGate.style.display = "none";
       if (auditWrap) auditWrap.style.display = "block";
       if (auditBadge) { auditBadge.textContent = "✓ VIP UNLOCKED"; auditBadge.style.color = "#6ee7b7"; }

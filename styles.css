@@ -764,6 +764,106 @@ h4 { margin: 0 0 6px; font-size: 1rem; color: #fff; }
 .support-strip a { color: #fde68a; text-decoration: none; }
 .btn-sm { padding: 7px 11px; font-size: 0.78rem; }
 
+/* ---------- FREE SAMPLE MISTAKE TEASER (CONVERSION HOOK) ---------- */
+.free-sample-card {
+  border-radius: 16px;
+  border: 1.5px solid rgba(245, 196, 81, 0.52);
+  background: linear-gradient(155deg, rgba(245, 196, 81, 0.08) 0%, #0d0d14 48%, #09090d 100%);
+  padding: 18px;
+  margin-bottom: 16px;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.free-sample-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.free-sample-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.16);
+  border: 1px solid rgba(16, 185, 129, 0.45);
+  color: #6ee7b7;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+}
+.free-sample-sec {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(245, 196, 81, 0.14);
+  border: 1px solid rgba(245, 196, 81, 0.35);
+  color: #fde68a;
+  font-size: 0.74rem;
+  font-weight: 800;
+}
+.free-sample-body {
+  background: rgba(5, 5, 8, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 12px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.sample-prompt {
+  font-size: 0.94rem;
+  font-weight: 800;
+  color: #ffffff;
+  line-height: 1.5;
+}
+.sample-row-wrong {
+  background: rgba(244, 63, 94, 0.1);
+  border: 1px solid rgba(244, 63, 94, 0.35);
+  border-radius: 10px;
+  padding: 9px 12px;
+  color: #fecdd3;
+  font-size: 0.86rem;
+  line-height: 1.48;
+}
+.sample-row-right {
+  background: rgba(16, 185, 129, 0.11);
+  border: 1px solid rgba(16, 185, 129, 0.38);
+  border-radius: 10px;
+  padding: 9px 12px;
+  color: #a7f3d0;
+  font-size: 0.86rem;
+  line-height: 1.48;
+}
+.free-sample-hook {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px dashed rgba(245, 196, 81, 0.32);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  text-align: center;
+}
+.free-sample-hook-title {
+  font-size: 1.02rem;
+  font-weight: 800;
+  color: #ffffff;
+  line-height: 1.4;
+}
+.free-sample-hook-title b { color: #f5c451; }
+.free-sample-hook-sub {
+  font-size: 0.85rem;
+  color: #d4d4d8;
+  line-height: 1.5;
+}
+.free-sample-hook-sub b { color: #fde68a; }
+
 /* ---------- VIP BLURRED DIAGNOSTIC AUDIT GATE ---------- */
 .diag-lock-wrap {
   position: relative;
@@ -825,4 +925,7 @@ h4 { margin: 0 0 6px; font-size: 1rem; color: #fff; }
   .diag-lock-overlay { position: relative; padding: 14px; }
   .diag-blur-preview { position: absolute; inset: 0; }
   .diag-lock-card { padding: 16px; }
+  .free-sample-card { padding: 14px; }
+  .free-sample-body { padding: 11px; }
+  .free-sample-hook-title { font-size: 0.94rem; }
 }
