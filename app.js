@@ -1418,10 +1418,7 @@
             : "🎁 FREE SAMPLE • 1 MISTAKE UNLOCKED";
           const hookTitle = totalIssues > 1
             ? `⚠️ This is just <b>1 of ${totalIssues} mistakes</b> that lowered your score!`
-            : `⚠️ That was <b>1 mistake</b> on Form A — and 2 unseen exam forms are still locked!`;
-          const ctaText = totalIssues > 1
-            ? `🔓 Unlock All ${totalIssues} Mistakes + All 3 Forms (CNX & TP) — 99 EGP →`
-            : "🔓 Unlock Full Audit + All 3 Forms (CNX & TP) — 99 EGP →";
+            : `⚠️ That was <b>1 mistake</b> on Form A.`;
           freeSampleBox.innerHTML = `
             <div class="free-sample-top">
               <span class="free-sample-badge">${badgeText}</span>
@@ -1431,10 +1428,10 @@
             <div class="free-sample-hook">
               <div class="free-sample-hook-title">${hookTitle}</div>
               <div class="free-sample-hook-sub">
-                Unlock your complete error breakdown + <b>all 3 Official Forms for both Concentrix &amp; TP HelloAI</b> — <b>99 EGP only</b> (50% OFF).
+                <b>One payment of 99 EGP</b> unlocks 4 extra practice tests: Forms B &amp; C on Concentrix and Forms B &amp; C on TP HelloAI. You also get your full error breakdown.
               </div>
               <button type="button" class="btn btn-gold-cta btn-lg" id="btn-sample-unlock-cta" style="width:100%; white-space:normal;">
-                ${ctaText}
+                🔓 Unlock Both Simulators for 99 EGP
               </button>
             </div>
           `;
@@ -1529,12 +1526,12 @@
       box.className = "vip-upsell-card";
       box.innerHTML = `
         <div class="eyebrow">VIP PACK • FULL ERROR AUDIT + 2 MORE EXAM VERSIONS</div>
-        <h3>See Every Mistake You Made + Unlock Form B &amp; Form C Before Exam Day</h3>
-        <p>Unlock your word-by-word pronunciation errors, exact missed questions &amp; correct answers, PDF download, plus <b>Form B</b> and <b>Form C</b> across both Concentrix &amp; TP HelloAI (<b>99 EGP • 50% OFF</b>).</p>
-        <button type="button" class="btn btn-gold-cta btn-lg" id="btn-upsell-unlock" style="white-space:normal;">🔓 Unlock Full Audit + Forms B &amp; C (99 EGP / VIP Code) →</button>
+        <h3>Unlock Both Simulators</h3>
+        <p><b>One payment of 99 EGP</b> unlocks 4 extra practice tests: Forms B &amp; C on Concentrix and Forms B &amp; C on TP HelloAI. Your full report includes word-by-word pronunciation errors, exact missed questions &amp; correct answers, PDF download.</p>
+        <button type="button" class="btn btn-gold-cta btn-lg" id="btn-upsell-unlock" style="white-space:normal;">🔓 Unlock Both Simulators for 99 EGP</button>
       `;
       $("btn-upsell-unlock").addEventListener("click", () => openVipModal("buy"));
-      if (nextBtn) nextBtn.textContent = "🔒 Unlock Form B & Form C (99 EGP / Code)";
+      if (nextBtn) nextBtn.textContent = "🔓 Unlock Both Simulators for 99 EGP";
     } else if (remainingCount > 0) {
       box.className = "vip-upsell-card vip-ready";
       box.innerHTML = `
