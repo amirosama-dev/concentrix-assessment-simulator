@@ -49,7 +49,7 @@
         <form id="entry-form" class="reg-form" novalidate>
           <div class="form-head">
             <h3>Candidate Registration</h3>
-            <span class="muted">Form A is free for all candidates. Enter a Group VIP Code to unlock Form B &amp; Form C.</span>
+            <span class="muted">Form A is free. One payment of 99 EGP unlocks Forms B &amp; C + full error breakdown on both Concentrix and TP HelloAI.</span>
           </div>
 
           <div class="input-grid">
@@ -58,8 +58,8 @@
               <input id="cand-name" type="text" required placeholder="Enter your full name" autocomplete="name" />
             </div>
             <div class="field">
-              <label for="cand-email">Email Address</label>
-              <input id="cand-email" type="email" required placeholder="name@example.com" autocomplete="email" />
+              <label for="cand-email">Email Address <span class="muted">(Optional)</span></label>
+              <input id="cand-email" type="email" placeholder="Optional — for email copy" autocomplete="email" />
             </div>
             <div class="field">
               <label for="cand-phone">Phone / WhatsApp</label>
@@ -78,9 +78,9 @@
               <span class="fl-pill locked" id="fl-pill-c">🔒 Form C</span>
             </div>
             <div class="vip-input-row" id="vip-input-row">
-              <input id="vip-code-input" type="text" placeholder="Have a VIP Code? Enter it here" autocomplete="off" />
+              <input id="vip-code-input" type="text" placeholder="ENTER VIP CODE" autocomplete="off" />
               <button type="button" class="btn btn-secondary" id="btn-unlock-vip">Unlock Code</button>
-              <button type="button" class="btn btn-gold-cta" id="btn-open-buy-vip">🔓 Unlock B &amp; C (99 EGP)</button>
+              <button type="button" class="btn btn-gold-cta" id="btn-open-buy-vip">🔓 Unlock Both Simulators (99 EGP)</button>
             </div>
           </div>
 
@@ -406,6 +406,6 @@
 
   <script src="data.js?v=20261213v3"></script>
   <script src="speech-grader.js?v=20261213v3"></script>
-  <script src="app.js?v=20261215v13"></script>
+  <script src="app.js?v=20261215v14"></script>
 </body>
 </html>

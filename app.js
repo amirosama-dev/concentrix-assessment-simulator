@@ -518,7 +518,7 @@
       showToast("Please enter your full name.");
       return;
     }
-    if (!email || !email.includes("@") || !email.includes(".")) {
+    if (email && (!email.includes("@") || !email.includes("."))) {
       showToast("Please enter a valid email address.");
       return;
     }
@@ -1659,7 +1659,9 @@
         headers: { "Content-Type": "text/plain;charset=utf-8" },
         body: JSON.stringify(payload),
       });
-      el.textContent = `Report saved and emailed to ${state.candidate.email}.`;
+      el.textContent = state.candidate.email
+        ? `Report saved and emailed to ${state.candidate.email}.`
+        : "Report saved! Use Print / Save PDF to keep a copy.";
     } catch (_) {
       el.textContent = "Use Print / Save PDF to keep a copy of your score report.";
     }
