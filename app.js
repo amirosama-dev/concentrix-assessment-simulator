@@ -11,7 +11,7 @@
   const VIP_STORAGE_KEY = "amir_vip_unlocked_v1";
   const GROUP_PROMO_HASH = "v1_056baa5b";
   const GROUP_PROMO_EXPIRES_MS = Date.parse("2026-12-15T00:00:00+02:00");
-  const PAID_VIP_HASHES = new Set(["v1_d8aa11b2"]);
+  const PAID_VIP_HASHES = new Set(["v1_41bbb672"]);
 
   function hashVipCode(raw) {
     const clean = String(raw || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
